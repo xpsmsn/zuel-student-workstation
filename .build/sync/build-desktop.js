@@ -254,7 +254,19 @@ if (idx < html.length - 200) {
 const eol = html.includes('\r\n') ? '\r\n' : '\n';
 const toEol = (s) => s.replace(/\n/g, eol);
 
-const inject = HAS_SHIM_ALREADY ? '' : toEol(SHIM) + (SELFTEST ? toEol(SELFTEST_SNIPPET) : '');
+/* 手机同步层（v2.8）：二维码组件 + 同步面板。
+   单独一段注入，不受上面的「原型已含适配层」判断影响。 */
+const QR_LIB = path.join(__dirname, 'vendor-qrcode.js');
+const SYNC_UI = path.join(__dirname, 'sync-layer.js');
+const SYNC_MARKER = 'sync_poll';
+let syncInject = '';
+if (fs.existsSync(QR_LIB) && fs.existsSync(SYNC_UI) && !html.includes(SYNC_MARKER)) {
+  const qrSrc = fs.readFileSync(QR_LIB, 'utf8');
+  const uiSrc = fs.readFileSync(SYNC_UI, 'utf8');
+  syncInject = '<script>' + toEol(qrSrc) + '</script>' + eol + '<script>' + toEol(uiSrc) + '</script>' + eol;
+}
+
+const inject = (HAS_SHIM_ALREADY ? '' : toEol(SHIM) + (SELFTEST ? toEol(SELFTEST_SNIPPET) : '')) + syncInject;
 const out = html.slice(0, idx) + inject + html.slice(idx);
 if (!/<\/body>\s*<\/html>\s*$/.test(out)) fail('注入后文件结尾结构不对，已中止');
 if (!HAS_SHIM_ALREADY && !out.includes(MARKER)) fail('注入后找不到适配层，已中止');
@@ -265,4 +277,5 @@ fs.writeFileSync(OUT, out, 'utf8');
 const kb = n => (n / 1024).toFixed(1) + ' KB';
 console.log('[build-desktop] 原型   ' + kb(Buffer.byteLength(html)) + '  →  app/src/index.html  ' + kb(Buffer.byteLength(out)));
 console.log('[build-desktop] 已注入桌面适配层（导出落地 / 外链走系统浏览器 / 关右键菜单）');
+if (syncInject) console.log('[build-desktop] 已注入手机同步层（二维码 + 同步面板）');
 if (SELFTEST) console.log('[build-desktop] ⚠ 已附带开机自检（--selftest），正式出包请去掉该参数');

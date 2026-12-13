@@ -9,6 +9,8 @@
 //!
 //! ⚠️ 全程不联网、不上报：这里没有任何网络调用。
 
+mod sync;
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -41,6 +43,30 @@ fn url_allowed(url: &str) -> bool {
 }
 
 /// 用系统默认浏览器 / 邮件客户端打开链接。
+
+/* ---------------- 手机同步（v2.8） ---------------- */
+
+/// 打开配对：起一个只监听局域网的临时服务，返回给页面画二维码。
+#[tauri::command]
+fn sync_start(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let dir = data_dir(&app)?;
+    let path = dir.join("workstation-data.json");
+    let (ip, port, token) = sync::start(path)?;
+    let url = String::from("http://") + &ip + ":" + &port.to_string() + "/s/" + &token;
+    Ok(serde_json::json!({ "url": url, "ip": ip, "port": port }))
+}
+
+#[tauri::command]
+fn sync_stop() {
+    sync::stop();
+}
+
+/// 页面每秒问一次：手机有没有把数据送过来
+#[tauri::command]
+fn sync_poll() -> serde_json::Value {
+    serde_json::json!({ "updated": sync::updated(), "running": sync::info().is_some() })
+}
+
 #[tauri::command]
 fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -433,9 +459,36 @@ pub fn run() {
             hide_to_tray,
             set_autostart,
             is_autostart,
-            quit_app
+            quit_app,
+            sync_start,
+            sync_stop,
+            sync_poll
         ])
         .setup(|app| {
+            // 调试/验证用：设置环境变量 WS_SYNC_AUTO=1 时开机直接开同步服务
+            if std::env::var("WS_SYNC_AUTO").is_ok() {
+                eprintln!("[sync] WS_SYNC_AUTO 已设置");
+                match app.path().app_data_dir() {
+                    Ok(dir) => {
+                        let _ = std::fs::create_dir_all(&dir);
+                        match sync::start(dir.join("workstation-data.json")) {
+                            Ok((ip, port, token)) => {
+                                let msg = String::from("[sync] listening http://")
+                                    + &ip + ":" + &port.to_string() + "/s/" + &token;
+                                eprintln!("{}", msg);
+                            }
+                            Err(e) => {
+                                let msg = String::from("[sync] 启动失败：") + &e;
+                                eprintln!("{}", msg);
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        let msg = String::from("[sync] 数据目录获取失败：") + &e.to_string();
+                        eprintln!("{}", msg);
+                    }
+                }
+            }
             /* 托盘：右键出菜单，左键直接唤回窗口 */
             let show = MenuItem::with_id(app, TRAY_SHOW, "打开主窗口", true, None::<&str>)
                 .map_err(|e| format!("托盘菜单创建失败：{e}"))?;

@@ -190,7 +190,9 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-xs);outline:none}
 .dd-item{display:flex;align-items:center;gap:9px;padding:7px 11px;border-radius:6px;cursor:pointer;
   color:var(--text);transition:.12s;user-select:none}
 .dd-item:hover{background:var(--brand-soft);color:var(--brand)}
-.dd-item .dd-i{font-size:var(--fs-xs);width:18px;text-align:center;flex:none}
+.dd-item .dd-i{width:18px;display:flex;align-items:center;justify-content:center;flex:none;
+  color:var(--text-3)}
+.dd-item:hover .dd-i{color:var(--brand)}
 .dd-sep{height:1px;background:var(--line);margin:4px 6px}
 .tb-btn{
   padding:6px 13px;border-radius:6px;color:var(--text-2);font-size:var(--fs-xs);
@@ -485,6 +487,12 @@ tbody tr:last-child td{border-bottom:none}
 tbody tr{transition:.12s;cursor:pointer}
 tbody tr:hover{background:var(--hover)}
 .mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:var(--fs-xs)}
+/* v2.8.0：详情页顶部快捷条 —— 电话、家长电话、宿舍，点一下复制 */
+.qbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.qchip{font-size:var(--fs-xs);color:var(--text-2);background:var(--bg-soft);border:1px solid var(--line);
+  border-radius:999px;padding:5px 12px;cursor:pointer;transition:.15s}
+.qchip b{color:var(--text-1);font-weight:600;margin-left:4px;letter-spacing:.3px}
+.qchip:hover{border-color:var(--brand);color:var(--brand)}
 .tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:var(--fs-xs);font-weight:600;
   background:var(--line-2);color:var(--text-2)}
 .tag.blue{background:var(--brand-soft);color:var(--brand)}
@@ -1697,6 +1705,12 @@ thead th{font-weight:600}
 .logo-text{overflow:hidden;text-overflow:ellipsis}
 /* v1.6：窄屏「显示模式」合为一个按钮（点一次换一种），宽屏仍是三选一 */
 #themeCycle{display:none;align-items:center;justify-content:center;width:34px;height:34px;padding:0}
+/* v2.8.1：显示模式按钮与侧栏同一套线性图标，不再用 ☀ ☾ ◑ 字符 */
+.theme-seg button{display:inline-flex;align-items:center;justify-content:center;
+  min-width:40px;padding:6px 8px}
+.theme-seg button svg,#themeCycle svg{width:17px;height:17px;display:block;stroke:currentColor;
+  fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#themeCycle svg{width:18px;height:18px}
 /* v1.6：系统设置 · 外观主题卡 + 数据管理操作卡 */
 .theme-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
 .theme-card{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;
@@ -1712,6 +1726,9 @@ thead th{font-weight:600}
 .ops-grid .op{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:11px 13px;
   border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer;text-align:left;transition:.16s}
 .ops-grid .op:hover{border-color:var(--brand);box-shadow:var(--shadow-sm)}
+.op-i{display:flex;align-items:center;justify-content:center}
+.op-i svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
 .ops-grid .op-i{font-size:var(--fs-lg)}
 .ops-grid .op-t{font-size:var(--fs-xs);font-weight:600;color:var(--text)}
 .ops-grid .op-d{font-size:var(--fs-xs);color:var(--text-3)}
@@ -2917,9 +2934,15 @@ td[data-kbd="1"]:focus-visible{
     </button>
     <button class="icon-btn" id="themeCycle" onclick="cycleTheme()" title="显示模式：点击切换 明亮 / 暗黑 / 护眼"></button>
     <div class="seg theme-seg" id="themeSeg">
-      <button data-theme-btn="light" class="on" onclick="setTheme('light')" title="明亮模式">☀</button>
-      <button data-theme-btn="dark" onclick="setTheme('dark')" title="暗黑模式">☾</button>
-      <button data-theme-btn="eye" onclick="setTheme('eye')" title="护眼模式">◑</button>
+      <button data-theme-btn="light" class="on" onclick="setTheme('light')" title="明亮模式">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.6 12h2.2M19.2 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg>
+      </button>
+      <button data-theme-btn="dark" onclick="setTheme('dark')" title="暗黑模式">
+        <svg viewBox="0 0 24 24"><path d="M20.4 14.3A8.6 8.6 0 0 1 9.7 3.6a8.6 8.6 0 1 0 10.7 10.7z"/></svg>
+      </button>
+      <button data-theme-btn="eye" onclick="setTheme('eye')" title="护眼模式">
+        <svg viewBox="0 0 24 24"><path d="M2.6 12S6.2 6.6 12 6.6 21.4 12 21.4 12 17.8 17.4 12 17.4 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.6"/></svg>
+      </button>
     </div>
     <button class="tb-btn primary" id="importTopBtn" data-tour="import" onclick="openImport()">
       <span class="tb-plus">+</span><span class="tb-text">导入数据</span></button>
@@ -3039,7 +3062,7 @@ const BUILTIN_TEMPLATES = [
 const STORE_KEY    = 'counselor_workstation_v2';
 const STORE_KEY_V1 = 'counselor_workstation_v1';
 /* 版本号：出现在「导入指引」页脚与设置里，方便辅导员反馈时报给你 */
-const APP_VER = 'v2.7.0 · 2026-11-12';
+const APP_VER = 'v2.8.0 · 2026-12-14';
 /* localStorage 通常上限 5MB，单批次（260 人 × 32 字段）约 250KB
    → 取 20 为保守上限，超限时提示用户先删历史批次 */
 const MAX_BATCHES = 20;
@@ -3704,9 +3727,9 @@ function load(){
 
 /* ---------- 主题 ---------- */
 const THEMES = [
-  {id:'light', icon:'☀', label:'明亮'},
-  {id:'dark',  icon:'☾', label:'暗黑'},
-  {id:'eye',   icon:'◑', label:'护眼'}
+  {id:'light', icon:'sun',  label:'明亮'},
+  {id:'dark',  icon:'moon', label:'暗黑'},
+  {id:'eye',   icon:'eye',  label:'护眼'}
 ];
 
 function applyTheme(t){
@@ -3736,7 +3759,7 @@ function syncThemeUI(t){
   if(b){
     const cur = THEMES.find(x=>x.id===t) || THEMES[0];
     const nxt = THEMES.find(x=>x.id===THEME_NEXT[t]) || THEMES[0];
-    b.textContent = cur.icon;
+    b.innerHTML = uiIco(cur.icon, 17);
     b.title = `显示模式：当前「${cur.label}」· 点击切换为「${nxt.label}」`;
   }
 }
@@ -4912,23 +4935,22 @@ function toggleTopMenu(ev){
   const btn = ev && ev.currentTarget ? ev.currentTarget : $('moreMenuBtn');
   const rect = btn.getBoundingClientRect();
   const items = [
-    { icon:'⬇',  label:'导出当前结果（CSV）',     act:"exportData(); closeTopMenu();" },
-    { icon:'📊', label:'导出 Excel（维护用）', act:"exportDataXlsx(); closeTopMenu();" },
+    { svg:'download', label:'导出 Excel（默认全部）', act:"exportStudentsExcel(); closeTopMenu();" },
     { sep:true },
-    { icon:'📂', label:'导出当前批次全部',        act:"if(activeBatch()){exportBatchCsv(activeBatch()); closeTopMenu();}else toast('当前没有批次');" },
+    { svg:'funnel', label:'只导当前筛选结果',      act:"if(activeBatch()){doExportStudentsXlsx(currentList(),'筛选结果'); closeTopMenu();}else toast('当前没有批次');" },
     { sep:true },
-    { icon:'📜', label:'备份历史',                 act:"gotoBackupHistory(); closeTopMenu();" },
-    { icon:'🕘', label:'导入历史（可复原）',        act:"gotoImportLog(); closeTopMenu();" },
-    { icon:'💾', label:'导出完整备份（.json）',     act:"exportBackupFile(); closeTopMenu();" },
-    { icon:'📁', label:'打开备份文件夹',            act:"openDownloadsFolder(); closeTopMenu();" },
+    { svg:'clock', label:'备份历史',               act:"gotoBackupHistory(); closeTopMenu();" },
+    { svg:'history', label:'导入历史（可复原）',    act:"gotoImportLog(); closeTopMenu();" },
+    { svg:'save', label:'导出完整备份（.json）',    act:"exportBackupFile(); closeTopMenu();" },
+    { svg:'folder', label:'打开备份文件夹',        act:"openDownloadsFolder(); closeTopMenu();" },
     { sep:true },
-    { icon:'📋', label:'批次管理',                  act:"openBatchManager(); closeTopMenu();" },
-    { icon:'⚙',  label:'系统设置',                  act:"gotoSettings(); closeTopMenu();" }
+    { svg:'layers', label:'批次管理',              act:"openBatchManager(); closeTopMenu();" },
+    { svg:'gear',  label:'系统设置',               act:"gotoSettings(); closeTopMenu();" }
   ];
   const html = `<div class="dropdown-menu top-menu" id="topMenu" style="position:fixed;top:${rect.bottom+6}px;right:${Math.max(8, window.innerWidth - rect.right)}px;z-index:9000">
     ${items.map(it => it.sep
       ? '<div class="dd-sep"></div>'
-      : `<div class="dd-item" onclick="${it.act.replace(/"/g,'&quot;')}"><span class="dd-i">${it.icon}</span><span>${it.label}</span></div>`
+      : `<div class="dd-item" onclick="${it.act.replace(/"/g,'&quot;')}"><span class="dd-i">${uiIco(it.svg, 16)}</span><span>${it.label}</span></div>`
     ).join('')}
   </div>`;
   const root = document.createElement('div');
@@ -5158,8 +5180,8 @@ function renderSettings(){
     <div class="dm-group">
       <div class="dm-group-t">① 把数据取进来</div>
       <div class="ops-grid ops-grid-6">
-        <button class="op" onclick="gotoGuide()"><span class="op-i">🧭</span><span class="op-t">导入指引</span><span class="op-d">不知道从哪导先看</span></button>
-        <button class="op" onclick="openImport()"><span class="op-i">⬇</span><span class="op-t">导入学生</span><span class="op-d">Excel 名册一步到位</span></button>
+        <button class="op" onclick="gotoGuide()"><span class="op-i">${uiIco('compass', 22)}</span><span class="op-t">导入指引</span><span class="op-d">不知道从哪导先看</span></button>
+        <button class="op" onclick="openImport()"><span class="op-i">${uiIco('folder', 22)}</span><span class="op-t">导入学生</span><span class="op-d">Excel 名册一步到位</span></button>
         <!-- v2.3.5：原来这里有第三张「导入成绩」卡片。它点进去也是 openImport
              （成绩列自动分流），与旁边的「导入学生」是同一个入口。老师确认：删掉。
              成绩从同一入口进即可，不再单开一个。 -->
@@ -5169,16 +5191,16 @@ function renderSettings(){
     <div class="dm-group">
       <div class="dm-group-t">② 备份与搬运 <span class="dm-group-s">能带走的都在这里（都导出到「下载」文件夹）</span></div>
       <div class="ops-grid ops-grid-6">
-        <button class="op" onclick="openBackupRestore()"><span class="op-i">💾</span><span class="op-t">备份与恢复</span><span class="op-d">导出 .json / 还原 / 打开文件夹 / 备份清单</span></button>
-        <button class="op" onclick="exportDataXlsx()"><span class="op-i">📊</span><span class="op-t">导出 Excel</span><span class="op-d">维护用，改完可导回</span></button>
+        <button class="op" onclick="openBackupRestore()"><span class="op-i">${uiIco('save', 22)}</span><span class="op-t">备份与恢复</span><span class="op-d">导出 .json / 还原 / 打开文件夹 / 备份清单</span></button>
+        <button class="op" onclick="exportStudentsExcel()"><span class="op-i">${uiIco('download', 22)}</span><span class="op-t">导出 Excel</span><span class="op-d">默认导全部，改完可导回</span></button>
       </div>
     </div>
 
     <div class="dm-group" style="margin-bottom:0">
       <div class="dm-group-t">③ 出问题回退 <span class="dm-group-s">本机自动存的，不用你管、但带不走</span></div>
       <div class="ops-grid ops-grid-6">
-        <button class="op" onclick="gotoImportLog()"><span class="op-i">🕘</span><span class="op-t">导入历史</span><span class="op-d">${(S.importHistory||[]).length || 0} 条 · 可回退到导入前</span></button>
-        <button class="op" onclick="openBatchManager()"><span class="op-i">📋</span><span class="op-t">批次管理</span><span class="op-d">${S.batches.length} 个批次</span></button>
+        <button class="op" onclick="gotoImportLog()"><span class="op-i">${uiIco('history', 22)}</span><span class="op-t">导入历史</span><span class="op-d">${(S.importHistory||[]).length || 0} 条 · 可回退到导入前</span></button>
+        <button class="op" onclick="openBatchManager()"><span class="op-i">${uiIco('layers', 22)}</span><span class="op-t">批次管理</span><span class="op-d">${S.batches.length} 个批次</span></button>
       </div>
     </div>
 
@@ -6400,12 +6422,19 @@ function fmtDate(){
 
 /* ---------- 字段分组（全部列原样保留，按用途归类展示） ---------- */
 const FIELD_GROUPS = [
-  { name:'新生名册采集字段', keys:['姓名1','生源地','考生号','学号','通知书编号'] },
+  /* v2.8.0：按学校学籍表（44 列）重排，顺序就是详情页与导出列的顺序。
+     改版前用的还是迎新系统的 32 列，导学籍表时 27 列（61%）掉进「其他字段」，
+     家长电话、家庭电话看不到 —— 这次让每一列都有固定的家。
+     组内顺序 = 辅导员查人时的先后：先是谁，再是电话，再是住哪，然后学籍。 */
   { name:'基本信息', keys:['姓名','性别','出生日期','证件号码','民族','政治面貌','院系','专业','班级'] },
-  { name:'联系方式与地址', keys:['联系电话','电话','家长电话','电子信箱','录取通知书邮寄地址'] },
-  { name:'入学与住宿', keys:['毕业学校','宿舍','床位','室友','军训备注'] },
-  { name:'在校情况', keys:['班委','挂科情况','加权平均成绩','专业排名','年级排名'] },
-  { name:'转专业与项目', keys:['转专业报名','转专业意向','国际班报名'] },
+  { name:'联系方式', keys:['联系电话','家长电话','家庭电话','家长姓名','电子信箱'] },
+  { name:'住宿', keys:['宿舍','宿舍楼','房间号','床位号','室友','外宿情况'] },
+  { name:'学籍与培养', keys:['学生类别','培养层次','现在年级','学制','入学年月','预计毕业年份',
+      '预计毕业日期','学籍状态','在籍状态','是否在校','管理老师','考生号','通知书编号'] },
+  { name:'家庭与户籍', keys:['生源地','家庭地址','户口所在地','入学前户口性质','籍贯','港澳台侨',
+      '录取通知书邮寄地址','毕业学校'] },
+  { name:'在校表现', keys:['班委','挂科情况','转专业报名','转专业意向'] },
+  { name:'其他信息', keys:['微信号','QQ号','校区'] },
   { name:'辅导员备注', keys:['备注（保密）'] }
 ];
 
@@ -6417,6 +6446,19 @@ const FIELD_ALIASES = {
   '住宿地址': '宿舍',        // 新系统 → 旧系统
   '身份证件号': '证件号码',   // 新系统 → 旧系统
   '手机号': '联系电话',       // 新系统 → 旧系统
+  '学生电话': '联系电话',     // v2.8.0：手机端 / 新模板的叫法
+  '电话': '联系电话',         // 旧系统里这一列与「联系电话」值相同，归并免得显示两遍
+  '姓名1': '姓名',           // 迎新系统姓名占两列，归并免得详情页出现「姓名」和「姓名1」
+  '床位': '床位号',           // 新表叫「床位号」，旧表叫「床位」
+  /* v2.8.0：家庭电话收不全，辅导员会再导一张补充表；
+     各家写法五花八门，能把它们认成同一个字段，补录才能落到联系方式区。 */
+  '母亲电话': '家庭电话',
+  '母亲手机': '家庭电话',
+  '监护人电话': '家庭电话',
+  '家长联系方式': '家庭电话',
+  '第二联系人电话': '家庭电话',
+  '父亲电话': '家长电话',
+  '父亲手机': '家长电话',
   /* v1.9.2：班委的叫法各校不一（德育表、综合测评表、积极分子名册里写法都不同），
      统一归到「班委」，这样列表「班委」列与关注视图「班委成员」都能吃到。 */
   '班干部': '班委',
@@ -7668,6 +7710,30 @@ const SIDE_ICONS = {
   planner:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M8 14l2 2 4-4"/>'
 };
 const sideIco = k => `<span class="s-ico"><svg viewBox="0 0 24 24">${SIDE_ICONS[k]||SIDE_ICONS.students}</svg></span>`;
+
+/* v2.8.1：界面图标统一一套 —— 24×24、线性、stroke 1.9、圆角端点。
+   以前顶栏用 ☀ ☾ ◑、「⋯」菜单用 📊🔎📜 这类 emoji，跟侧栏的线性 SVG 混在一起很跳；
+   emoji 还会随系统字体变色变形（Windows 上是彩色，字体缺失时变豆腐块）。 */
+const UI_ICONS = {
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.6 12h2.2M19.2 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/>',
+  moon:'<path d="M20.4 14.3A8.6 8.6 0 0 1 9.7 3.6a8.6 8.6 0 1 0 10.7 10.7z"/>',
+  eye:'<path d="M2.6 12S6.2 6.6 12 6.6 21.4 12 21.4 12 17.8 17.4 12 17.4 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.6"/>',
+  download:'<path d="M12 3.5v11"/><path d="M8 10.8l4 4 4-4"/><path d="M4 19.5h16"/>',
+  funnel:'<path d="M3.5 5h17l-6.8 7.8V19l-3.4 1.6v-7.8z"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.6V12l3.2 2"/>',
+  history:'<path d="M3.6 12a8.4 8.4 0 1 0 2.5-6"/><path d="M3.6 4.4v5.4h5.4"/><path d="M12 7.6V12l3.2 2"/>',
+  save:'<path d="M12 3.5v9"/><path d="M8.5 9.2L12 12.7l3.5-3.5"/><path d="M4 15.5V19h16v-3.5"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  layers:'<path d="M12 3l9 4.8-9 4.8-9-4.8z"/><path d="M3 12.4l9 4.8 9-4.8"/><path d="M3 16.8l9 4.8 9-4.8"/>',
+  gear:'<circle cx="12" cy="12" r="3.1"/><path d="M12 2.6l1.4 2.2 2.6-.4.6 2.6 2.3 1.3-1.1 2.4 1.1 2.4-2.3 1.3-.6 2.6-2.6-.4L12 21.4l-1.4-2.2-2.6.4-.6-2.6-2.3-1.3 1.1-2.4-1.1-2.4 2.3-1.3.6-2.6 2.6.4z"/>'
+};
+function uiIco(k, size){
+  const d = UI_ICONS[k] || SIDE_ICONS[k] || '';   // 侧栏那套也能直接拿来用
+  if(!d) return '';
+  const n = size || 16;
+  return `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor"
+    stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+}
 function toggleSideCollapse(){
   S.sideCollapsed = !S.sideCollapsed;
   save(); renderSidebar();
@@ -7934,7 +8000,7 @@ function openBatchManager(){
       <div class="modal-foot">
         <button class="btn" onclick="openBackupRestore()">备份与恢复</button>
         <button class="btn" onclick="closeModal();openImport()">+ 导入新批次</button>
-        <button class="btn" onclick="exportBatchCsv(activeBatch())">导出当前批次全部</button>
+        <button class="btn" onclick="exportStudentsExcel()">导出 Excel（默认全部）</button>
         <button class="btn pri" onclick="closeModal()">关闭</button>
       </div>
     </div>
@@ -10383,7 +10449,8 @@ function renderFieldSettings(){
   const grouped = new Set();
   FIELD_GROUPS.forEach(g=>g.keys.forEach(k=>grouped.add(k)));
   const ck = customFieldKeys();
-  const extra = [...keys].filter(k=>!grouped.has(k) && k!=='备注（保密）' && ck.indexOf(k)<0).sort();
+  const extra = [...keys].filter(k=>!grouped.has(k) && k!=='备注（保密）' && ck.indexOf(k)<0
+    && k!=='学号' && !AWARD_DETAIL_HIDE.has(k) && !RETIRED_FIELDS.has(k)).sort();
 
   const rowOf = k => {
     const on = !fsHidden.has(k);
@@ -10513,6 +10580,15 @@ function fieldItem(k, v){
   </div>`;
 }
 
+function copyQuick(el){
+  const v = (el && el.getAttribute('data-v')) || '';
+  if(!v) return;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(v).then(()=>toast('已复制 '+v)).catch(()=>toast(v));
+  }else{
+    toast(v);
+  }
+}
 function openDetail(sid, edit){
   const s = S.students.find(x=>String(x['学号'])===String(sid));
   if(!s) return;
@@ -10524,7 +10600,8 @@ function openDetail(sid, edit){
   const grouped = new Set();
   FIELD_GROUPS.forEach(g=>g.keys.forEach(k=>grouped.add(k)));
   const ck = customFieldKeys();
-  const extra = [...keys].filter(k=>!grouped.has(k) && k !== '备注（保密）' && ck.indexOf(k) < 0).sort();
+  const extra = [...keys].filter(k=>!grouped.has(k) && k !== '备注（保密）' && ck.indexOf(k) < 0
+    && k !== '学号' && !AWARD_DETAIL_HIDE.has(k) && !RETIRED_FIELDS.has(k)).sort();
 
   if(detailEdit){
     detailDraft = { fields:{}, grade:{} };
@@ -10550,6 +10627,20 @@ function openDetail(sid, edit){
   if(extraShow.length) groups += groupHtml('其他字段（系统导出中本批新增的列）', extraShow);
   const customShow = ck.filter(k=>!isHiddenField(k));
   if(customShow.length) groups += groupHtml('自定义字段（你自己加的）', customShow);
+
+  /* v2.8.0：查人最先要的是电话和住哪 —— 提到最上面，点一下复制 */
+  const quick = [];
+  const qPush = (label, val) => {
+    const v = String(val == null ? '' : val).trim();
+    if(!v) return;
+    quick.push(`<span class="qchip" data-v="${esc(v)}" onclick="copyQuick(this)" title="点击复制">${label}<b>${esc(v)}</b></span>`);
+  };
+  qPush('电话', s['联系电话']);
+  qPush('家长', s['家长电话']);
+  qPush('家庭', s['家庭电话']);
+  const _dk = dormKey(s);
+  if(_dk) qPush('宿舍', _dk.replace('-', ' '));
+  const quickBar = quick.length ? `<div class="qbar">${quick.join('')}</div>` : '';
 
   const tags = [];
   if(grade && gNum(grade,'不及格门数')>0) tags.push(`<span class="tag red">不及格 ${esc(gShow(grade['不及格门数']))} 门</span>`);
@@ -10579,6 +10670,8 @@ function openDetail(sid, edit){
             </div>
           </div>
         </div>
+
+        ${quickBar}
 
         ${detailTagBlock(sid)}
 
@@ -10639,7 +10732,7 @@ function openDetail(sid, edit){
 
         <!-- 完整字段 -->
         <div style="font-weight:600;font-size:var(--fs-xs);margin-bottom:9px;color:var(--text-2)">
-          完整档案 <span style="font-weight:400;color:var(--text-3);font-size:var(--fs-xs)">· 导入时原样保留全部字段${detailEdit?' · 现在均可编辑':''}</span></div>
+          完整档案 <span style="font-weight:400;color:var(--text-3);font-size:var(--fs-xs)">· 导入的字段按用途分组，一条不丢${detailEdit?' · 现在均可编辑':''}</span></div>
         ${groups}
       </div>
       <div class="modal-foot">
@@ -10929,6 +11022,14 @@ const AWARD_ONLY_COLS = ['总成绩', '知识水平评价', '科研创新B1', '�
 function isAwardCol(k){
   return AWARD_ONLY_COLS.indexOf(normalizeKey(k)) >= 0;
 }
+/* v2.8.0：评选相关列在「学生详情」里不再展示 —— 日常查人用不到，要看得分去评选页。
+   两套叫法都要认：评选表写「科研创新B1」，而早期导进学生档案的那批键名是「B1科研创新」。 */
+const RETIRED_FIELDS = new Set(['军训备注','国际班报名','加权平均成绩','专业排名','年级排名']);
+const AWARD_DETAIL_HIDE = new Set([
+  '总成绩','知识水平评价','智力水平评价','科研创新B1','专业技能B2','文体特长B3',
+  '社会工作B4','社会实践B5','B1科研创新','B2专业技能','B3文体特长','B4社会工作','B5社会实践',
+  '志愿','志愿顺序','推荐奖学金','基本素质评价','能力评价','体测成绩'
+]);
 function isGradeCol(k){
   const n = normalizeKey(k);
   if(GRADE_COL_KEYS.indexOf(n) >= 0) return true;
@@ -13520,17 +13621,47 @@ function exportBatchCsv(batch, silent){
   if(!silent) toast(`已导出 ${rows.length} 条${(batch.grades&&batch.grades.length)?'（含成绩）':''}`);
 }
 
-function exportData(){
+/* v2.8.0：学生数据只有一个出口。默认全量 —— 过去 exportData/exportDataXlsx 都吃
+   currentList()（当前筛选结果），辅导员点了个卡片标签再导出，名单就悄悄缩水了。
+   只有**确实有筛选**时才问一句，且把「全部」放在主按钮。 */
+function exportStudentsExcel(){
+  const b = activeBatch();
+  const all = (b && b.students) || [];
+  if(!all.length){ toast('当前没有可导出的数据'); return; }
   const list = currentList();
-  if(!list.length){ toast('当前没有可导出的数据'); return; }
-  const rows = mergedRows(list, S.grades, S.awardRows);   // v2.5.3：带上评选
-  const csv = csvOf(rows);
-  const fileName = `学生数据_${todayStr()}.csv`;
-  downloadCsv(csv, fileName);
-  // v1.9.7：当前筛选结果导出也记一笔（虽然未关联批次）
-  recordBackup({ type:'csv-batch', fileName, batchName: activeBatch() ? activeBatch().name : '', batchId: activeBatch() ? activeBatch().id : '', bytes: csv.length });
-  toast(`已导出 ${rows.length} 条${hasGrade()?'（含成绩）':''}`);
+  /* 没筛选、或筛选结果为空（页面刚开、条件还没落）→ 一律导全量，不弹窗打扰 */
+  if(list.length === all.length || !list.length){ doExportStudentsXlsx(all, ''); return; }
+  askExportScope(all.length, list.length,
+    ()=>doExportStudentsXlsx(all, ''),
+    ()=>doExportStudentsXlsx(list, '筛选结果'));
 }
+function askExportScope(allN, listN, onAll, onFiltered){
+  $('confirmRoot').innerHTML = `
+  <div class="mask" style="z-index:600" onclick="if(event.target===this)closeConfirm()">
+    <div class="modal" onclick="event.stopPropagation()" style="max-width:460px">
+      <div class="modal-head"><div class="modal-title">导出范围</div>
+        <div class="modal-close" onclick="closeConfirm()">×</div></div>
+      <div class="modal-body" style="font-size:var(--fs-sm);line-height:1.9">
+        当前筛选出 <b>${listN}</b> 人，本批次共 <b>${allN}</b> 人。<br>
+        <span style="color:var(--text-3);font-size:var(--fs-xs)">日常导出选「全部」；只有要发某专业、某性别的名单时才选「筛选结果」。</span>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeConfirm()">取消</button>
+        <button class="btn" onclick="closeConfirm();__exportScopeGo(true)">只导筛选的 ${listN} 人</button>
+        <button class="btn pri" onclick="closeConfirm();__exportScopeGo(false)">全部 ${allN} 人</button>
+      </div>
+    </div>
+  </div>`;
+  window.__exportScopeGo = only => { only ? onFiltered() : onAll(); };
+}
+function doExportStudentsXlsx(list, label){
+  const ids = new Set(list.map(s=>String(s['学号']==null?'':s['学号']).trim()));
+  const inIds = g => ids.has(String(g['学号']==null?'':g['学号']).trim());
+  const grades = (S.grades||[]).filter(inIds);
+  const awardRows = (S.awardRows||[]).filter(inIds);
+  exportBatchXlsx({ name: todayStr() + (label?' '+label:''), students: list, grades, awardRows }, true);
+}
+function exportData(){ exportStudentsExcel(); }
 
 /* ---------- v1.9.6：导出 Excel（维护用） ----------
    为什么要有它：CSV 在 Excel 里要对付编码/引号，长学号还会变科学计数；
@@ -13547,7 +13678,7 @@ function fieldOrderOf(list){
   const push = k => { if(k && !seen.has(k)){ seen.add(k); out.push(k); } };
   ['学号','姓名','班级','性别'].forEach(push);
   known.forEach(k=>{ if(has(k)) push(k); });
-  list.forEach(r=>Object.keys(r).forEach(push));
+  list.forEach(r=>Object.keys(r).forEach(k=>{ if(!AWARD_DETAIL_HIDE.has(k)) push(k); }));
   return out;
 }
 function xlsxSheet(wb, list, title, extraOrder){
