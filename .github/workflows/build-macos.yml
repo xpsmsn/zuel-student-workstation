@@ -23,7 +23,8 @@ on:
       - 'v*'
 
 permissions:
-  contents: read
+  # 上传 dmg 到 Release 需要写权限
+  contents: write
 
 jobs:
   build:
@@ -88,9 +89,28 @@ jobs:
           echo "--- 签名状态 ---"
           codesign -dv --verbose=2 "$APP" 2>&1 | head -8 || true
 
-      - name: 上传 dmg
+      - name: 上传 dmg（构建产物，保留 90 天）
         uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
           if-no-files-found: error
           path: app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+      - name: 改名并挂到 Release
+        # GitHub 不吃中文文件名，换成英文名再传，下载说明里写清改成什么
+        working-directory: app
+        run: |
+          set -e
+          SRC=$(find src-tauri/target/universal-apple-darwin/release/bundle/dmg -name '*.dmg' | head -1)
+          OUT="$(dirname "$SRC")/ZUEL-StudentWorkstation-${GITHUB_REF_NAME}-macOS.dmg"
+          cp "$SRC" "$OUT"
+          echo "DMG=$OUT" >> "$GITHUB_ENV"
+          ls -lh "$OUT"
+
+      - name: 传到当前 tag 的 Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: ${{ env.DMG }}
+          fail_on_unmatched_files: true
