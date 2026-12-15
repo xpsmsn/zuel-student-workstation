@@ -121,6 +121,8 @@ if ! command -v hvigor >/dev/null 2>&1; then
   npm install -g @ohos/hvigor@6.26.22 --registry=https://repo.harmonyos.com/npm/
 fi
 mkdir -p "$ROOT/ohpm-shim/bin"
+# ace 读 {ohpm-dir}/package.json 判断 ohpm 版本（要求主版本 >= 6）
+printf '{\n  "name": "@ohos/ohpm",\n  "version": "6.0.1"\n}\n' > "$ROOT/ohpm-shim/package.json"
 cat > "$ROOT/ohpm-shim/bin/ohpm" <<'EOF'
 #!/usr/bin/env bash
 # 最小 ohpm 替身：本工程 oh-package.json5 依赖为空，install 只需建 oh_modules。
