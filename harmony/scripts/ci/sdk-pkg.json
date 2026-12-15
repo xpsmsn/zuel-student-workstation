@@ -1,0 +1,14 @@
+{
+    "meta": {
+        "version": "1.0.0"
+    },
+    "data": {
+        "apiVersion": "26",
+        "displayName": "HarmonyOS 26.0.1",
+        "path": "HarmonyOS-26.0.1",
+        "platformVersion": "26.0.1",
+        "releaseType": "Release",
+        "version": "26.0.1.130",
+        "stage": "Release"
+    }
+}

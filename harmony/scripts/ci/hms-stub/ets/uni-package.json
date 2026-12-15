@@ -1,0 +1,11 @@
+{
+  "apiVersion": "26",
+  "displayName": "Ets",
+  "meta": {
+    "metaVersion": "3.1.0"
+  },
+  "path": "ets",
+  "platformVersion": "26.0.1",
+  "releaseType": "Release",
+  "version": "26.0.1.130"
+}

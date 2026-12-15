@@ -7,6 +7,8 @@
 #   ohos-sdk/26/{ets,js,toolchains}   OpenHarmony SDK 26.0.0.38 (mac arm64)
 #   source-shim/            ace --source-dir 垫片（强制引擎路径，绕过版本推断表）
 #   ohpm-shim/bin/ohpm      最小 ohpm 替身（本工程 oh-package 无三方依赖）
+#   deveco-shim/Contents/   DevEco 布局替身：sdk/default/{sdk-pkg.json,openharmony,hms} + tools/hvigor/bin/hvigorw
+#                           （ace 读 sdk-pkg.json 定 API 版本；hms 用最小 ScanKit 声明替身，本工程仅动态引用）
 #
 # 依赖：Xcode（运行器预装）、JDK 17（JAVA_HOME）、Node 18+（setup-node 提供）
 set -euo pipefail
@@ -111,12 +113,12 @@ for p in mac darwin windows linux; do
   ln -sfn "$ROOT/Sdk/24/arkui-x" "$ROOT/source-shim/out/arkui-x/arkui-x/$p/arkui-x"
 done
 
-echo "==> 5/6 hvigor（npm 全局）+ ohpm 替身"
+echo "==> 5/7 hvigor（npm 全局）+ ohpm 替身"
 if ! grep -q "repo.harmonyos.com/npm" "$HOME/.npmrc" 2>/dev/null; then
   printf '@ohos:registry=https://repo.harmonyos.com/npm/\n' >> "$HOME/.npmrc"
 fi
 if ! command -v hvigor >/dev/null 2>&1; then
-  npm install -g @ohos/hvigor@6.24.7 --registry=https://repo.harmonyos.com/npm/
+  npm install -g @ohos/hvigor@6.26.22 --registry=https://repo.harmonyos.com/npm/
 fi
 mkdir -p "$ROOT/ohpm-shim/bin"
 cat > "$ROOT/ohpm-shim/bin/ohpm" <<'EOF'
@@ -132,7 +134,24 @@ esac
 EOF
 chmod +x "$ROOT/ohpm-shim/bin/ohpm"
 
-echo "==> 6/6 ace config"
+echo "==> 6/7 DevEco 布局替身（sdk-pkg.json + openharmony + 最小 hms）"
+DEVECO="$ROOT/deveco-shim/Contents"
+mkdir -p "$DEVECO/sdk/default" "$DEVECO/tools/hvigor/bin"
+cp "$SCRIPT_DIR/sdk-pkg.json" "$DEVECO/sdk/default/sdk-pkg.json"
+ln -sfn "$ROOT/ohos-sdk/26" "$DEVECO/sdk/default/openharmony"
+mkdir -p "$DEVECO/sdk/default/hms"
+cp -R "$SCRIPT_DIR/hms-stub/ets" "$DEVECO/sdk/default/hms/ets"
+mkdir -p "$DEVECO/sdk/licenses"
+cp "$LICENSES/HarmonyOS-SDK" "$DEVECO/sdk/licenses/HarmonyOS-SDK"
+( cd "$DEVECO/sdk/licenses" && shasum -a 256 HarmonyOS-SDK | awk '{print $1}' > HarmonyOS-SDK.sha256 )
+# ace 在 API>=12 时强制用「DevEco 集成 hvigorw」；这里委托给 npm 全局 hvigor
+cat > "$DEVECO/tools/hvigor/bin/hvigorw" <<'EOF'
+#!/usr/bin/env bash
+exec hvigor "$@"
+EOF
+chmod +x "$DEVECO/tools/hvigor/bin/hvigorw"
+
+echo "==> 7/7 ace config"
 export PATH="$ROOT/Sdk/24/arkui-x/toolchains/bin:$ROOT/ohpm-shim/bin:$PATH"
 NODE_DIR="$(dirname "$(command -v node)")"
 ace config --nodejs-dir "$NODE_DIR"
@@ -140,6 +159,8 @@ ace config --java-sdk "${JAVA_HOME:?需要 setup-java 提供 JAVA_HOME}"
 ace config --ohpm-dir "$ROOT/ohpm-shim"
 ace config --arkui-x-sdk "$ROOT/Sdk"
 ace config --openharmony-sdk "$ROOT/ohos-sdk"
+ace config --harmonyos-sdk "$DEVECO/sdk"
+ace config --deveco-studio-path "$ROOT/deveco-shim"
 ace config --source-dir "$ROOT/source-shim"
 
 echo "环境就绪。构建时请导出："
