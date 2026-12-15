@@ -4,7 +4,7 @@
 
 | 项目 | 数值 |
 |---|---|
-| APK 体积 | 约 **1.4 MB**（对比 ArkUI-X 版 57 MB，减重 **97.6%**） |
+| APK 体积 | 约 **1.46 MB**（对比 ArkUI-X 版 57 MB，减重 **97.4%**） |
 | 原生库 | 无（不含任何 `.so`） |
 | 支持 ABI | 全部（armv7 / arm64 / x86 / x86_64 都能装） |
 | 最低系统 | Android 5.0（API 21），要求系统 WebView ≥ Chrome 80，低版本会弹提示 |
@@ -18,10 +18,11 @@ ArkUI-X 的 iOS/安卓包里唯一的大件是引擎 `libarkui_android.so`：**1
 ## 目录
 
 ```
-AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，1.1.0/1001000）
+AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，1.2.0/1002000）
 assets/bridge.js                        注入到页面头部的桥：补出 __TAURI__.core.invoke、接管 <a download>
+assets/shell-ux.js                      壳层交互层：分层返回、导出结果条、忙碌遮罩、数据降级提示
 java/.../MainActivity.java              WebView 宿主：https 虚拟域名服务 assets、7 个桥命令、文件选择/拍照、返回键
-java/.../ShareProvider.java             拍照临时文件出口（content://，不导出、不需要存储权限）
+java/.../ShareProvider.java             文件出口（content://）：拍照临时文件、公共/私有下载目录里的导出文件
 res/                                    图标与 strings（复用鸿蒙版同一套图标）
 build.sh                                免 Gradle 构建（aapt2 + javac + d8 + zipalign + apksigner）
 ```
@@ -59,6 +60,23 @@ build.sh                                免 Gradle 构建（aapt2 + javac + d8 +
 
 前提：电脑端必须是**桌面安装版**（内置「手机同步」入口），且手机与电脑在同一 Wi-Fi。
 
+## 交互层（1.2.0 起）
+
+页面与桌面端共用，安卓特有的交互缺口由 `assets/shell-ux.js` 补，不改业务逻辑：
+
+| 能力 | 做法 | 对应问题 |
+|---|---|---|
+| 分层返回 | 原生 `onBackPressed` 先调 `window.__androidBack()`，页面按「扫码面板 → 忙碌中 → 锁屏 → 确认框 → 弹层 → 抽屉 → 上一级视图 → 交回原生」逐层处理 | 此前抽屉、整屏弹窗、锁屏都不吃返回键，一点返回就弹「再按一次退出」 |
+| 启动占位 | 原生先铺品牌色占位层，页面 `AndroidNative.ready()` 后淡出；9 秒兜底；加载失败出中文错误页 + 「重新加载」 | 2.9 MB 单文件在低端机上白屏数秒，失败时是英文错误页 |
+| 导出结果条 | 落盘改为同步接口，返回 `{name,path,uri,shared}`；底部结果条常驻 9 秒，带「打开 / 所在目录」 | 原先只有 2.2 秒 toast，用户既打不开也不知道文件在哪 |
+| 权限后移 | 启动不再申请存储权限（Android 6~9）；首次导出时先解释再申请，可拒绝并改存应用内目录 | 一进应用就弹权限，没有说明 |
+| 忙碌态 | 导入入口套遮罩 + 防重复点击，同步耗时操作先让遮罩画出来再执行 | 导入千行时界面卡住，用户重复点导致重复导入 |
+| 数据降级提示 | 本机曾用过（`cw_seen_real`）却只读到演示数据时，顶部常驻提示条 + 「从备份恢复」 | 读不出数据会静默换成演示数据，用户误以为是自己的名单 |
+| 相机恢复 | 相机失败按原因给「去设置开启相机 / 重试相机 / 用地址连接」；修复了 CAMERA 权限结果走错回调导致首次授权无效的问题 | 被拒一次只能关掉面板重开 |
+| 同名不覆盖 | Android 9 及以下写公共目录前自动加 ` (1)` 序号 | 重复导出会悄悄覆盖上一份 |
+
+以上交互（52 项断言）用 chromium 加载真实页面 + stub 原生桥做了回归，脚本在 `.scratch/<session>/wvtest2/`（未入库）。
+
 ## 构建
 
 ```bash
@@ -70,5 +88,5 @@ ANDROID_HOME=D:/Android/sdk JAVA_HOME=D:/Develop/jdk-17 bash build.sh
 
 ## 已验证 / 未验证
 
-- 已验证：页面在浏览器中完整启动、无 JS 报错；`invoke('load_data_file')` 返回 `null`；`<a download>` 的 blob 被拦截并取到正确文件名；APK 清单（包名、版本、权限、图标）、签名校验通过。
-- 未验证：真机（本机无设备、无模拟器镜像）上的 WebView 渲染、拍照、文件选择、下载落盘、外链跳转。
+- 已验证（chromium + stub 原生桥，52 项断言全部通过）：分层返回七层、导出结果条与「打开 / 所在目录」、老机型权限先解释再申请、拒绝后存应用内、相机被拒的三个出口、同步覆盖后可撤销且不整页刷新、导入忙碌态与防重复点击、数据降级提示与恢复入口、360px 顶栏不溢出。
+- 未验证（本机无设备、无模拟器镜像）：真机上的 WebView 渲染、拍照、文件选择、MediaStore 落盘与打开、外链跳转、启动占位与错误页的实际观感。

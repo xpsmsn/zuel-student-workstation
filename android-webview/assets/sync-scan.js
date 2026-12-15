@@ -69,6 +69,7 @@
       'style="flex:1;min-width:0;border:1px solid #d8dcde;border-radius:10px;padding:9px 10px;font-size:12px;">' +
       '<button id="__scan_go" style="flex:none;border:0;border-radius:10px;padding:9px 14px;font-size:13px;' +
       'background:#016766;color:#fff;">连接</button></div>' +
+      '<div id="__scan_actions" style="display:none;gap:8px;margin-top:10px;"></div>' +
       '<div id="__scan_close" style="margin-top:10px;text-align:center;padding:10px;border-radius:10px;' +
       'background:#f2f3f5;font-size:14px;color:#333;">关闭</div>';
     mask.appendChild(card);
@@ -89,6 +90,13 @@
     el.textContent = text;
     el.style.color = color || '#016766';
   }
+
+  /* 返回键优先关面板：壳层会先问这个（见 shell-ux.js） */
+  window.__scanClose = function () {
+    if (!mask) return false;
+    closePanel();
+    return true;
+  };
 
   function closePanel() {
     closed = true;
@@ -124,13 +132,67 @@
         video.addEventListener('loadedmetadata', function () { tick(); });
       })
       .catch(function (e) {
-        var msg = (e && e.name) === 'NotAllowedError'
-          ? '相机权限被拒了，请在系统设置里允许本应用使用相机，或用下面的地址连接'
-          : '打不开相机，请用下面的地址连接';
-        showHint(msg);
-        setState(msg, '#c0392b');
+        var denied = (e && e.name) === 'NotAllowedError';
+        showHint(denied ? '相机没打开：本应用还没拿到相机权限' : '相机没打开：这台设备暂时用不了摄像头');
+        setState('按下面的按钮处理，或直接用地址连接', '#c0392b');
+        showActions(denied);
       });
   }
+
+  /* 相机失败后的出口：去设置 / 重试，两种情况都保留「用地址连接」 */
+  function showActions(denied) {
+    var box = document.getElementById('__scan_actions');
+    if (!box) return;
+    box.style.display = 'flex';
+    box.innerHTML = '';
+
+    function mk(text, primary, fn) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.style.cssText = 'flex:1;min-height:44px;border-radius:10px;font-size:13px;' +
+        (primary ? 'border:0;background:#016766;color:#fff;font-weight:600;'
+                 : 'border:1px solid #d8dcde;background:#fff;color:#333;');
+      b.onclick = fn;
+      box.appendChild(b);
+      return b;
+    }
+
+    if (denied) {
+      mk('去设置开启相机', true, function () {
+        try { N.openAppSettings(); }
+        catch (e) { setState('打不开系统设置，请手动到「设置 → 应用」里开启', '#c0392b'); }
+      });
+      mk('重试相机', false, retryCamera);
+    } else {
+      mk('重试相机', true, retryCamera);
+    }
+    mk('用地址连接', false, function () {
+      var i = document.getElementById('__scan_url');
+      if (i) { i.focus(); setState('把电脑上显示的地址粘到这里'); }
+    });
+  }
+
+  function retryCamera() {
+    var stage = document.getElementById('__scan_stage');
+    var box = document.getElementById('__scan_actions');
+    if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+    if (stage) {
+      var v = stage.querySelector('video');
+      if (v && v.parentNode) v.parentNode.removeChild(v);
+    }
+    showHint('正在打开相机…');
+    setState('把二维码放进画面里');
+    startCamera();
+  }
+
+  /* 原生权限框的结果（onRequestPermissionsResult 回调到这里） */
+  window.__onCameraPerm = function (ok) {
+    if (!mask || ok) return;
+    showHint('相机没打开：本应用还没拿到相机权限');
+    setState('按下面的按钮处理，或直接用地址连接', '#c0392b');
+    showActions(true);
+  };
 
   function showHint(msg) {
     var h = document.getElementById('__scan_hint');
@@ -251,6 +313,8 @@
       okText: '覆盖手机数据',
       html: head,
       onOk: function () {
+        /* A4：和删除类操作同等保护 —— 覆盖前留 30 秒快照 */
+        if (typeof snapshotForUndo === 'function') snapshotForUndo('从电脑同步');
         S.batches = d.batches;
         S.activeBatchId = d.activeBatchId || null;
         if (Array.isArray(d.savedFilters)) S.savedFilters = d.savedFilters;
@@ -271,8 +335,14 @@
           }
         } catch (e) {}
         save();
-        if (typeof toast === 'function') toast('已同步 ' + nStu + ' 名学生');
-        setTimeout(function () { location.reload(); }, 700);
+        /* 不整页刷新：刷新会把撤销条一起冲掉，也让人以为应用重启了。
+           按同步后的状态重画这三块即可。 */
+        try {
+          if (typeof renderBatchBar === 'function') renderBatchBar();
+          if (typeof renderSidebar === 'function') renderSidebar();
+          if (typeof renderMain === 'function') renderMain();
+        } catch (e) { }
+        if (typeof toast === 'function') toast('已同步 ' + nStu + ' 名学生，30 秒内可撤销');
       }
     });
   }

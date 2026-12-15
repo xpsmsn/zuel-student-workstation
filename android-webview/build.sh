@@ -37,8 +37,8 @@ echo "==> 2/6 aapt2 链接清单"
   --java "$OUT/gen" \
   --min-sdk-version 21 \
   --target-sdk-version 33 \
-  --version-code 1001000 \
-  --version-name 1.1.0
+  --version-code 1002000 \
+  --version-name 1.2.0
 
 echo "==> 3/6 javac"
 find java "$OUT/gen" -name '*.java' > "$OUT/sources.txt"

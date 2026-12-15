@@ -13,7 +13,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
+import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -24,7 +27,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -59,6 +65,14 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 1003;
 
     private WebView web;
+    private FrameLayout root;
+    private View splash;
+    private View errBox;
+    private boolean pageReady;
+
+    /* 返回键：先问页面「这一下要关掉什么」，页面说没得关才轮到退出判定。 */
+    private static final String BACK_JS =
+            "(function(){try{var f=window.__androidBack;return !!(f&&f()===true)}catch(e){return false}})()";
     private ValueCallback<Uri[]> pendingCallback;
     private Uri captureUri;
     private PermissionRequest pendingPerm;
@@ -69,7 +83,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -113,6 +127,25 @@ public class MainActivity extends Activity {
                 if (HOST.equals(u.getHost())) return false;
                 openUrl(u.toString());
                 return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!pageReady) hideSplashDelayed();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
+                if (req != null && req.isForMainFrame()) {
+                    showLoadError(describeError(err == null ? 0 : err.getErrorCode()));
+                }
+            }
+
+            /* API 21/22 只回调这个旧签名 */
+            @SuppressWarnings("deprecation")
+            @Override
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                if (failingUrl != null && failingUrl.indexOf("workstation.html") >= 0) showLoadError(describeError(errorCode));
             }
         });
 
@@ -165,23 +198,33 @@ public class MainActivity extends Activity {
                     .show();
         }
 
-        root.addView(web, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(web, fill());
+        splash = buildSplash();
+        root.addView(splash, fill());
         setContentView(root);
+        /* 兜底：页面 9 秒还没报到就撤掉占位，别让人一直盯着色块 */
+        root.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                hideSplash();
+            }
+        }, 9000);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             getWindow().setStatusBarColor(Color.parseColor("#14434A"));
             getWindow().setNavigationBarColor(Color.parseColor("#FFFFFF"));
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
-                && !hasWritePermission()) {
-            requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_WRITE);
-        }
+        /* 存储权限不在启动时申请：第一次导出时由页面先解释再申请（见 Bridge.needsWritePermission）。 */
 
-        if (saved != null) {
-            web.restoreState(saved);
+        if (saved != null && web.restoreState(saved) != null) {
+            /* 从后台恢复：页面已经在内存里，占位可以立刻撤掉 */
+            root.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    hideSplash();
+                }
+            }, 350);
         } else {
             web.loadUrl(BASE + "workstation.html");
         }
@@ -225,7 +268,8 @@ public class MainActivity extends Activity {
     private static String injectBridge(String html) {
         String tag = "<script src=\"bridge.js\"></script>"
                 + "<script src=\"vendor-jsqr.js\"></script>"
-                + "<script src=\"sync-scan.js\"></script>";
+                + "<script src=\"sync-scan.js\"></script>"
+                + "<script src=\"shell-ux.js\"></script>";
         int i = indexOfIgnoreCase(html, "<head>");
         if (i >= 0) {
             return html.substring(0, i + 6) + tag + html.substring(i + 6);
@@ -355,17 +399,184 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) {
-            web.goBack();
+        if (web == null) {
+            finish();
             return;
         }
-        long now = System.currentTimeMillis();
-        if (now - lastBackAt < 2000L) {
-            super.onBackPressed();
-        } else {
-            lastBackAt = now;
-            toast("再按一次退出");
+        web.evaluateJavascript(BACK_JS, new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String value) {
+                if ("true".equals(value)) return;          // 页面已经关掉了一层
+                if (web != null && web.canGoBack()) {
+                    web.goBack();
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                if (now - lastBackAt < 2000L) {
+                    finish();
+                } else {
+                    lastBackAt = now;
+                    toast("再按一次退出");
+                }
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- 启动占位与失败页
+
+    private FrameLayout.LayoutParams fill() {
+        return new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private View buildSplash() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(Color.parseColor("#1E5A63"));
+
+        TextView title = new TextView(this);
+        title.setText("鹿晓南工作台");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(21);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("正在启动…");
+        sub.setTextColor(Color.parseColor("#BCD3D5"));
+        sub.setTextSize(13);
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(12);
+        box.addView(sub, lp);
+        return box;
+    }
+
+    private void hideSplashDelayed() {
+        if (root == null) return;
+        root.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                hideSplash();
+            }
+        }, 120);
+    }
+
+    private void hideSplash() {
+        if (splash == null || root == null) return;
+        final View v = splash;
+        splash = null;
+        v.animate().alpha(0f).setDuration(160).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                if (root != null) root.removeView(v);
+            }
+        }).start();
+    }
+
+    private static String describeError(int code) {
+        if (code == -2) return "网络不可用，页面资源没能加载。请连上网络后重试。";
+        if (code == -6) return "文件读取失败，可能是存储空间不足。";
+        if (code == -8) return "加载超时了。点「重新加载」再试一次。";
+        if (code == -10) return "页面文件不完整，请重新安装应用。";
+        if (code == 0) return "页面没能打开，可能是存储空间不足。";
+        return "加载失败（错误码 " + code + "）。点「重新加载」再试一次。";
+    }
+
+    private void showLoadError(String reason) {
+        if (root == null) return;
+        if (errBox != null) {
+            root.removeView(errBox);
+            errBox = null;
         }
+        hideSplash();
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(Color.parseColor("#F6F8F8"));
+        box.setPadding(dp(28), dp(28), dp(28), dp(28));
+
+        TextView title = new TextView(this);
+        title.setText("页面没能打开");
+        title.setTextColor(Color.parseColor("#1A1A1A"));
+        title.setTextSize(18);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView msg = new TextView(this);
+        msg.setText(reason);
+        msg.setTextColor(Color.parseColor("#5A6668"));
+        msg.setTextSize(13);
+        msg.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(12);
+        box.addView(msg, lp);
+
+        Button retry = new Button(this);
+        retry.setText("重新加载");
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (root != null && errBox != null) root.removeView(errBox);
+                errBox = null;
+                pageReady = false;
+                if (splash == null && root != null) {
+                    splash = buildSplash();
+                    root.addView(splash, fill());
+                }
+                web.loadUrl(BASE + "workstation.html");
+            }
+        });
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = dp(18);
+        box.addView(retry, blp);
+
+        root.addView(box, fill());
+        errBox = box;
+    }
+
+    // ---------------------------------------------------------------- 权限回调
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code == REQ_WRITE) {
+            notifyJs("window.__onStoragePerm", res != null && res.length > 0
+                    && res[0] == PackageManager.PERMISSION_GRANTED);
+            return;
+        }
+        if (code == REQ_CAMERA) {
+            boolean granted = res != null && res.length > 0
+                    && res[0] == PackageManager.PERMISSION_GRANTED;
+            if (pendingPerm != null) {
+                if (granted) pendingPerm.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                else pendingPerm.deny();
+                pendingPerm = null;
+            }
+            notifyJs("window.__onCameraPerm", granted);
+            return;
+        }
+        super.onRequestPermissionsResult(code, perms, res);
+    }
+
+    private void notifyJs(final String expr, final boolean value) {
+        if (web == null) return;
+        web.post(new Runnable() {
+            @Override
+            public void run() {
+                if (web != null) {
+                    web.evaluateJavascript(expr + "&&" + expr + "(" + (value ? "true" : "false") + ")", null);
+                }
+            }
+        });
     }
 
     @Override
@@ -444,8 +655,8 @@ public class MainActivity extends Activity {
                         byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
                         String fname = sanitize(name);
                         String type = (mime == null || mime.isEmpty()) ? mimeOf(fname) : mime;
-                        String where = saveToDownloads(fname, type, bytes);
-                        toast(where == null ? "保存失败" : ("已保存到 " + where));
+                        JSONObject r = saveFile(fname, type, bytes);
+                        toast("已保存到 " + r.optString("path"));
                     } catch (Exception e) {
                         toast("保存失败：" + (e.getMessage() == null ? e.toString() : e.getMessage()));
                     }
@@ -456,6 +667,96 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String platform() {
             return "android";
+        }
+
+        /** 页面真正画出来了 → 撤掉启动占位。 */
+        @JavascriptInterface
+        public void ready() {
+            if (web == null) return;
+            web.post(new Runnable() {
+                @Override
+                public void run() {
+                    pageReady = true;
+                    hideSplash();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            try {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception e) {
+                toast("打不开系统设置，请到「设置 → 应用」里找到本应用手动开启");
+            }
+        }
+
+        @JavascriptInterface
+        public void openDownloadsDir() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    openDownloads();
+                }
+            });
+        }
+
+        /** '1' = 需要先申请存储权限（仅 Android 6~9 的老机型）。 */
+        @JavascriptInterface
+        public String needsWritePermission() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                    || Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return "0";
+            return hasWritePermission() ? "0" : "1";
+        }
+
+        @JavascriptInterface
+        public void requestWritePermission() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !hasWritePermission()) {
+                        requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_WRITE);
+                    } else {
+                        notifyJs("window.__onStoragePerm", true);
+                    }
+                }
+            });
+        }
+
+        /** 同步保存：返回 {ok,name,path,uri,mime,shared}，让页面能画「打开 / 所在目录」。 */
+        @JavascriptInterface
+        public String saveBase64Sync(String name, String base64, String mime) {
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                String fname = sanitize(name);
+                String type = (mime == null || mime.isEmpty()) ? mimeOf(fname) : mime;
+                return saveFile(fname, type, bytes).toString();
+            } catch (Exception e) {
+                JSONObject o = new JSONObject();
+                try {
+                    o.put("ok", false);
+                    o.put("e", e.getMessage() == null ? e.toString() : e.getMessage());
+                } catch (Exception ignore) {
+                }
+                return o.toString();
+            }
+        }
+
+        @JavascriptInterface
+        public String openSaved(String uriText, String mime) {
+            try {
+                Uri u = Uri.parse(uriText);
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(u, (mime == null || mime.isEmpty()) ? "*/*" : mime);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return okNull();
+            } catch (Exception e) {
+                return err("手机上还没有能打开这种文件的应用");
+            }
         }
 
         /** 同步用：原生侧发 HTTP GET，避开 https 页面访问 http 局域网的混合内容限制。 */
@@ -487,7 +788,10 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String saveToDownloads(String fname, String mime, byte[] bytes) {
+    private JSONObject saveFile(String fname, String mime, byte[] bytes) throws Exception {
+        JSONObject o = new JSONObject();
+
+        /* ① Android 10+：走 MediaStore，不需要任何权限，同名自动加序号 */
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 ContentValues cv = new ContentValues();
@@ -495,40 +799,73 @@ public class MainActivity extends Activity {
                 cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
                 cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/鹿晓南工作台");
                 Uri out = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                if (out == null) return null;
-                OutputStream os = getContentResolver().openOutputStream(out);
-                if (os == null) return null;
-                os.write(bytes);
-                os.close();
-                return "下载/鹿晓南工作台/" + fname;
+                if (out != null) {
+                    OutputStream os = getContentResolver().openOutputStream(out);
+                    if (os != null) {
+                        os.write(bytes);
+                        os.close();
+                        o.put("ok", true);
+                        o.put("name", fname);
+                        o.put("path", "下载/鹿晓南工作台/" + fname);
+                        o.put("uri", out.toString());
+                        o.put("mime", mime);
+                        o.put("shared", true);
+                        return o;
+                    }
+                }
             } catch (Exception ignore) {
-                // 落到应用私有目录，至少不丢文件
+                /* 落到下面的应用目录，至少不丢文件 */
             }
         } else if (hasWritePermission()) {
+            /* ② Android 6~9 且已授权：写公共下载目录，同名加序号，不覆盖旧文件 */
             try {
                 File dir = downloadDir();
                 if (!dir.exists()) dir.mkdirs();
-                File f = new File(dir, fname);
+                File f = uniqueFile(dir, fname);
                 FileOutputStream fo = new FileOutputStream(f);
                 fo.write(bytes);
                 fo.close();
                 sendBroadcast(new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, Uri.fromFile(f)));
-                return "下载/鹿晓南工作台/" + fname;
+                o.put("ok", true);
+                o.put("name", f.getName());
+                o.put("path", "下载/鹿晓南工作台/" + f.getName());
+                o.put("uri", Uri.parse("content://" + SHARE_AUTH + "/pub/" + Uri.encode(f.getName())).toString());
+                o.put("mime", mime);
+                o.put("shared", true);
+                return o;
             } catch (Exception ignore) {
             }
         }
-        try {
-            File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-            if (dir == null) dir = new File(getFilesDir(), "downloads");
-            if (!dir.exists()) dir.mkdirs();
-            File f = new File(dir, fname);
-            FileOutputStream fo = new FileOutputStream(f);
-            fo.write(bytes);
-            fo.close();
-            return f.getAbsolutePath();
-        } catch (Exception e) {
-            return null;
+
+        /* ③ 兜底：应用专属目录，不需要权限，也不占公共空间 */
+        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir == null) dir = new File(getFilesDir(), "downloads");
+        if (!dir.exists()) dir.mkdirs();
+        File f = uniqueFile(dir, fname);
+        FileOutputStream fo = new FileOutputStream(f);
+        fo.write(bytes);
+        fo.close();
+        o.put("ok", true);
+        o.put("name", f.getName());
+        o.put("path", "应用内文件/" + f.getName());
+        o.put("uri", Uri.parse("content://" + SHARE_AUTH + "/priv/" + Uri.encode(f.getName())).toString());
+        o.put("mime", mime);
+        o.put("shared", false);
+        return o;
+    }
+
+    /** 同名不覆盖：foo.csv → foo (1).csv（C4）。 */
+    private static File uniqueFile(File dir, String name) {
+        File f = new File(dir, name);
+        if (!f.exists()) return f;
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        String ext = dot > 0 ? name.substring(dot) : "";
+        for (int i = 1; i < 1000; i++) {
+            File g = new File(dir, base + " (" + i + ")" + ext);
+            if (!g.exists()) return g;
         }
+        return new File(dir, base + "_" + System.currentTimeMillis() + ext);
     }
 
     private boolean hasCameraPermission() {

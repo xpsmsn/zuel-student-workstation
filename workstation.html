@@ -3894,7 +3894,7 @@ function deleteStudent(sid){
   const gN = (idStr && Array.isArray(b.grades))
     ? b.grades.filter(g=>String(g['学号']==null?'':g['学号']).trim()===idStr).length : 0;
   askConfirm({
-    title:'删除学生', danger:true, okText:'删除',
+    title:'删除学生', danger:true, okText:'删除这名学生',
     html:`将删除 <b>${esc(nm)}</b>${idStr?`（学号 ${esc(idStr)}）`:''}${gN?`，同时删除其 <b>${gN}</b> 条成绩记录`:''}。<br><br>删除后 <b>30 秒内</b>可点下方「撤销」恢复；也可随时用「备份与恢复」整份还原。`,
     onOk(){
       snapshotForUndo(`已删除学生：${nm}`);
@@ -3931,7 +3931,7 @@ function deleteSelected(){
   if(!arr.length){ toast('请先勾选要删除的学生'); return; }
   const gSet = new Set(arr.map(s=>String(s['学号']==null?'':s['学号']).trim()).filter(Boolean));
   askConfirm({
-    title:'批量删除', danger:true, okText:'删除所选',
+    title:'批量删除', danger:true, okText:'删除所选学生',
     html:`将删除勾选的 <b>${arr.length}</b> 名学生${(gSet.size && hasGrade())?`，并清理其成绩记录`:''}。<br><br>删除后 <b>30 秒内</b>可点「撤销」恢复。`,
     onOk(){
       snapshotForUndo(`已删除 ${arr.length} 名学生`);
@@ -3991,7 +3991,7 @@ function restoreBackupFile(input){
     const nStu = d.batches.reduce((n,b)=>n+b.students.length,0);
     const nGrd = d.batches.reduce((n,b)=>n+((b.grades&&b.grades.length)||0),0);
     askConfirm({
-      title:'从备份恢复', danger:true, okText:'恢复',
+      title:'从备份恢复', danger:true, okText:'恢复这份备份',
       html:`备份包含 <b>${d.batches.length}</b> 个批次、<b>${nStu}</b> 名学生、<b>${nGrd}</b> 条成绩${d.exportedAt?`<br>导出时间：${esc(String(d.exportedAt).slice(0,10))}`:''}。<br><br><b>恢复将覆盖当前全部数据</b>（当前 ${S.batches.length} 个批次会被替换）。`,
       onOk(){
         S.batches = d.batches;
@@ -8053,7 +8053,7 @@ function deleteBatch(id){
   }
   const gN = (b.grades && b.grades.length) ? b.grades.length : 0;
   askConfirm({
-    title:'删除批次', danger:true, okText:'删除批次',
+    title:'删除批次', danger:true, okText:'删除这个批次',
     html:`${esc(backupTip).replace(/\n/g,'<br>')}<br><br>将删除批次「<b>${esc(b.name)}</b>」（${b.students.length} 人${gN?`、${gN} 条成绩`:''}）。<br><br>删除后 <b>30 秒内</b>可点「撤销」恢复。`,
     onOk(){ doDeleteBatch(b); }
   });
@@ -9833,8 +9833,13 @@ function renderDorm(){
 function renderRows(list){
   const nCol = listColCount() + 1;   // +1 = 勾选列
   if(!list.length) return `<tr class="empty-row"><td colspan="${nCol}"><div class="empty-state">
-    <div class="ico">🔍</div>没有符合条件的学生<br>
-    <span style="font-size:var(--fs-xs)">试试放宽筛选条件</span></div></td></tr>`;
+    <div class="ico">🔍</div>
+    <div style="font-size:var(--fs-lg);font-weight:600;color:var(--text);margin-bottom:6px">当前条件下没有学生</div>
+    <div style="font-size:var(--fs-xs)">可能是筛选条件太窄，也可能这一批确实没有符合的人。</div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap">
+      <button class="btn" onclick="gotoList({clear:true})">清除筛选</button>
+      <button class="btn pri" onclick="openImport()">+ 导入学生数据</button>
+    </div></div></td></tr>`;
 
   /* 每个 td 都带 data-label：窄屏下靠 CSS 把表格重排成卡片，
      标签由 ::before 取 attr(data-label) 显示，同一套 DOM 支持两种呈现。
@@ -12467,7 +12472,7 @@ function awardSetStatusBulk(award){
   else toast('已取消 ' + n + ' 人的拟定');
 }
 function awardClearStatus(){
-  askConfirm({ title:'清空全部拟定', danger:true, okText:'清空',
+  askConfirm({ title:'清空全部拟定', danger:true, okText:'清空拟定',
     html:'确定清空所有学生的拟定结果？评选数据本身不受影响。',
     onOk(){ S.awardStatus = {}; save(); renderAward(); } });
 }
@@ -12503,7 +12508,7 @@ function awardClearAll(){
     return;
   }
   askConfirm({
-    title:'清理奖学金评选数据', danger:true, okText:'确认清理',
+    title:'清理奖学金评选数据', danger:true, okText:'清理评选数据',
     html: `将清空<b>奖学金评选</b>的全部数据：<br><br>`
         + `· 评选数据 <b>${n}</b> 条（知识水平评价 / B1~B5 / 总成绩 / 志愿顺序）<br>`
         + `· 拟定结果 <b>${picks}</b> 人<br>`

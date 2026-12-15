@@ -50,10 +50,18 @@
         var s = String(fr.result);
         var i = s.indexOf(',');
         if (i < 0) return;
+        /* 交互层（shell-ux.js）负责权限说明与「打开 / 所在目录」结果条；
+           它没加载时退回最直接的保存，至少不丢文件。 */
+        if (typeof window.__uxDownload === 'function') {
+          window.__uxDownload(name, s.slice(i + 1), b.type || '');
+        } else {
         N.saveBase64(name, s.slice(i + 1), b.type || '');
+        }
       };
       fr.readAsDataURL(b);
-    }).catch(function () {});
+    }).catch(function () {
+      if (typeof window.__uxToast === 'function') window.__uxToast('导出没成功：没能读到要保存的内容');
+    });
     return true;
   }
 
