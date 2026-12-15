@@ -59,7 +59,9 @@ Counselorworkstation/
 - workstation.html 注释中 2 处真实学号、test-v196.js 中真实同事姓名 → 虚构示例
 - docs/design/assets/ 与 samples/ 全部图片逐张核验为虚构演示数据，可公开
 
-**均未推送**。推送前需用户过目 README（已要求）并明确同意。
+**2026-12-15 已经用户确认并推送**（origin/main = dc75ea9）。远程终验：comparisons/ 与 verify-real.js 均 404，README 为新版。
+仓库简介已改为双平台表述，topics 已加 harmonyos/arkts/arkui/tauri/offline-first/student-management。
+个人主页仓库 xpsmsn/xpsmsn 已同步改版（pin 展板 + 数字面板 + 贪吃蛇），snake.yml 工作流已部署并跑通，动画每日自动刷新。
 
 验证过的链路：`node .build/sync/build-desktop.js` 正常生成桌面版；`.build/test/read-xlsx.py` 正常读模板；鸿蒙构建脚本全用相对路径，DevEco 装在 `D:/Develop/DevEco Studio`。
 注意：test-v196 / test-library / test-import 在 HEAD 上本就有失败项与 lsGet 报错（脱敏前后一致，非本次改动引入），待修。
@@ -76,9 +78,8 @@ Counselorworkstation/
 
 ## 5. 未完成事项（按优先级）
 
-### 5.1 GitHub 推送（三个决定已定，等用户过目 README）
-- 已定：① 仓库保持公开；② 隐私截图移出仓库（已完成，见第 3 节）；③ README 写完先给用户过目再推送。README / DEVELOPING / CHANGELOG 已改完。
-- 推送时配套：仓库简介与 topics 加 harmonyos/arkts（需用户在 GitHub 操作或授权后进行）。
+### 5.1 GitHub 推送（已完成，2026-12-15）
+- 用户过目 README 与主页草稿后确认推送；项目仓库与主页仓库均已上线，简介/topics 已配套更新。
 - 不动：桌面版 Releases 附件、版本号、CI 配置。
 - **新发现的遗留风险（待用户决定）**：已推送的公开历史中，`中南大学生工作台.html`（workstation.html 旧名）注释含 2 处真实学号，`.build/test/verify-real.js` 含真实学号、1 个真实姓名与真实成绩。当前 HEAD 已脱敏，但旧历史仍可公开访问。彻底清除需重写公开历史 + force push（或转私有重建），影响面大，未征得同意前不动。
 
