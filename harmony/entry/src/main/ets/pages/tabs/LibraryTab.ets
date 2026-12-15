@@ -3,7 +3,7 @@ import { EmptyHint, PageHeader } from '../../common/Widgets';
 import { WorkStore } from '../../model/Store';
 import { BOT_ENTRIES, BotEntry, LibTemplateItem, NavLinkItem } from '../../model/LibData';
 import { openExternalLink, showToast } from '../../common/UiHelper';
-import { pasteboard } from '@kit.BasicServicesKit';
+import { copyText } from '../../common/Platform';
 
 @ComponentV2
 export struct LibraryTab {
@@ -91,11 +91,8 @@ export struct LibraryTab {
   }
 
   private copyBody(item: LibTemplateItem): void {
-    const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, item.body);
-    pasteboard.getSystemPasteboard().setData(data).then(() => {
-      showToast(this.getUIContext(), '全文已复制');
-    }).catch((err: Error) => {
-      showToast(this.getUIContext(), '复制失败，请重试');
+    copyText(item.body).then((ok: boolean) => {
+      showToast(this.getUIContext(), ok ? '全文已复制' : '复制失败，请重试');
     });
   }
 
@@ -339,11 +336,8 @@ export struct LibraryTab {
                   .backgroundColor($r('app.color.brand'))
                   .margin({ top: 12 })
                   .onClick(() => {
-                    const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, bot.url);
-                    pasteboard.getSystemPasteboard().setData(data).then(() => {
-                      showToast(this.getUIContext(), '已复制，到企业微信粘进任意聊天点开');
-                    }).catch(() => {
-                      showToast(this.getUIContext(), '复制失败，请重试');
+                    copyText(bot.url).then((ok: boolean) => {
+                      showToast(this.getUIContext(), ok ? '已复制，到企业微信粘进任意聊天点开' : '复制失败，请重试');
                     });
                   })
               }

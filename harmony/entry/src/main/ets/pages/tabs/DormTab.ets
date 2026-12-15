@@ -9,7 +9,7 @@ import { NavBus } from '../../model/NavBus';
 import { BackGate, BackCloser } from '../../model/BackGate';
 import { fieldValue } from '../../model/StudentUtil';
 import { cleanPhone, dialNumber, showToast } from '../../common/UiHelper';
-import { pasteboard } from '@kit.BasicServicesKit';
+import { copyText } from '../../common/Platform';
 
 const CAP_OPTIONS: number[] = [2, 4, 6, 8];
 
@@ -190,9 +190,10 @@ export struct DormTab {
   }
 
   private copy(text: string, tip: string): void {
-    const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text);
-    pasteboard.getSystemPasteboard().setData(data).then(() => {
-      showToast(this.getUIContext(), tip);
+    copyText(text).then((ok: boolean) => {
+      if (ok) {
+        showToast(this.getUIContext(), tip);
+      }
     });
   }
 

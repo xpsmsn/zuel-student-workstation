@@ -14,7 +14,7 @@ import { cleanPhone, dialNumber, showToast } from '../../common/UiHelper';
 import { BackGate, BackCloser } from '../../model/BackGate';
 import { NavBus } from '../../model/NavBus';
 import { DormGroup, DormRoom, buildRooms, dormKeyOf, groupRooms, isOutside, outsideNote } from '../../model/Dorm';
-import { pasteboard } from '@kit.BasicServicesKit';
+import { copyText } from '../../common/Platform';
 import { KeyboardAvoidMode } from '@ohos.arkui.UIContext';
 import { common } from '@kit.AbilityKit';
 
@@ -987,11 +987,8 @@ export struct StudentsTab {
     if (value.length === 0) {
       return;
     }
-    const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value);
-    pasteboard.getSystemPasteboard().setData(data).then(() => {
-      showToast(this.getUIContext(), '已复制：' + value);
-    }).catch(() => {
-      showToast(this.getUIContext(), '复制失败，请重试');
+    copyText(value).then((ok: boolean) => {
+      showToast(this.getUIContext(), ok ? '已复制：' + value : '复制失败，请重试');
     });
   }
 

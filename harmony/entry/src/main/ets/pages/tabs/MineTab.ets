@@ -6,7 +6,6 @@ import { buildImportPlan } from '../../model/StudentUtil';
 import { XlsxReader } from '../../model/XlsxReader';
 import { DesktopParseResult, parseDesktopData } from '../../model/DesktopBridge';
 import { SyncResult, normalizeUrl, sizeText, syncFrom } from '../../model/SyncClient';
-import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { openExternalLink, showToast } from '../../common/UiHelper';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BackGate, BackCloser } from '../../model/BackGate';
@@ -148,7 +147,8 @@ export struct MineTab {
     try {
       const options = new picker.DocumentSaveOptions();
       options.newFileNames = ['学生信息模板（全量版）.xlsx'];
-      options.fileSuffixChoices = ['Excel 工作簿|.xlsx'];
+      // fileSuffixChoices 未标记跨平台，用 ESObject 赋值；安卓端文件选择器会忽略此项
+      (options as ESObject).fileSuffixChoices = ['Excel 工作簿|.xlsx'];
       const documentPicker = new picker.DocumentViewPicker(ctx);
       documentPicker.save(options).then((result: Array<string>) => {
         if (result.length === 0) {
@@ -200,7 +200,7 @@ export struct MineTab {
     try {
       const options = new picker.DocumentSaveOptions();
       options.newFileNames = [name];
-      options.fileSuffixChoices = ['JSON|.json'];
+      (options as ESObject).fileSuffixChoices = ['JSON|.json'];
       const documentPicker = new picker.DocumentViewPicker(ctx);
       documentPicker.save(options).then((result: Array<string>) => {
         if (result.length === 0) {
@@ -651,10 +651,21 @@ export struct MineTab {
     if (this.syncBusy) {
       return;
     }
+    // ScanKit 是鸿蒙专有服务，安卓/iOS 上没有：动态加载，缺模块时提示改用手动输入网址
+    let scanKit: ESObject | undefined = undefined;
+    try {
+      scanKit = await import('@kit.ScanKit');
+    } catch (e) {
+      scanKit = undefined;
+    }
+    if (!scanKit) {
+      showToast(ui, '这台设备暂不支持扫码，请用「手动输入网址」同步');
+      return;
+    }
     let scanned: string = '';
     try {
-      const res: scanBarcode.ScanResult =
-        await scanBarcode.startScanForResult(host as common.Context, { scanTypes: [scanCore.ScanType.QR_CODE] });
+      const res: ESObject =
+        await scanKit.scanBarcode.startScanForResult(host as common.Context, { scanTypes: [scanKit.scanCore.ScanType.QR_CODE] });
       scanned = res.originalValue;
     } catch (e) {
       return; // 用户取消了扫码

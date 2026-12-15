@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# hvigorw 包装器：
+#   1. 优先转发给 DevEco Studio 自带的 hvigorw（本机开发）
+#   2. 找不到 DevEco 时（如 GitHub Actions CI），用 PATH 上的 hvigor（npm 全局安装）
+set -e
+DEVECO_DIR="${DEVECO_SDK_HOME%/sdk}"
+if [ -n "$DEVECO_DIR" ] && [ -f "$DEVECO_DIR/tools/hvigor/bin/hvigorw" ]; then
+  exec "$DEVECO_DIR/tools/hvigor/bin/hvigorw" "$@"
+fi
+if [ -f "/d/Develop/DevEco Studio/tools/hvigor/bin/hvigorw" ]; then
+  exec "/d/Develop/DevEco Studio/tools/hvigor/bin/hvigorw" "$@"
+fi
+if command -v hvigor >/dev/null 2>&1; then
+  exec hvigor "$@"
+fi
+echo "hvigorw: 找不到 DevEco Studio，也没有 PATH 上的 hvigor（CI 请先 npm i -g @ohos/hvigor）" >&2
+exit 1

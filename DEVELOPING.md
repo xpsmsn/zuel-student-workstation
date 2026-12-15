@@ -196,11 +196,19 @@ bash scripts/build-release.sh       # 出上架用的 .app 包
 - 品牌色 `#1E5A63`，与桌面版一致；设计规范同样参考 `docs/design/visual-design-spec.md`
 - 数据格式与桌面版对齐（见 `harmony/docs/data-format-spec-draft.md`），改字段要两端同步考虑
 
-## Android / iOS（规划中）
+## Android / iOS（ArkUI-X，2026-12-15 已启动）
 
-路线定为 **ArkUI-X**：复用现有 ArkTS / ArkUI 代码，安卓 / iOS 宿主工程自动生成在
-`harmony/.arkui-x/` 下。迁移第一步是 `ace modify` + `ace analysis` 量化不支持的 API；
-iOS 出包需要 macOS + Xcode + Apple 开发者账号，安卓 APK 可在 Windows 构建。
+路线 **ArkUI-X**：复用现有 ArkTS / ArkUI 代码，宿主工程在 `harmony/.arkui-x/` 下（已定制并入仓库）。
+
+- **安卓构建（Windows 可）**：`cd harmony && bash scripts/build-android.sh`，产物
+  `.arkui-x/android/app/build/outputs/apk/release/app-release.apk`。需要 ArkUI-X SDK 6.1.1.100（API 24）、
+  JDK 17、Android SDK（platform 33）、DevEco Studio；环境配置与坑位见
+  `docs/reports/arkui-x-android-ios-report.md` 第 2 节。
+- **iOS 构建（仅 Mac）**：`bash scripts/build-ios.sh`（simulator / nosign / release 三档），
+  见 `docs/release/ios-build-guide.md`。
+- 不跨平台的系统 API（剪贴板 / 打开链接 / 拨号 / 扫码）已收进 `common/Platform.ets` 适配层，
+  安卓经 `WorkstationBridge.java` 原生桥接实现；iOS 桥接待补。扫码两端暂不可用。
+- 首包为 debug 签名、未真机验证；正式分发前需换签名并真机跑通主链路。
 
 ---
 

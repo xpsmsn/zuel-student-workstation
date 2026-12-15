@@ -10,7 +10,8 @@
 |---|---|---|---|
 | 桌面版（Windows / macOS） | 单文件 HTML + 原生 JS，Tauri 套壳 | v2.8.1 | GitHub Releases（安装包附件） |
 | 鸿蒙版（HarmonyOS NEXT） | ArkTS / ArkUI 原生 | v1.0.2 | AGC 邀请测试（.app 包，**不走 GitHub**） |
-| Android / iOS | 规划中，路线定为 **ArkUI-X** | 未启动 | 见第 5 节 |
+| Android | ArkUI-X（复用鸿蒙 ArkTS） | 1.0.2 首包已构建（debug 签名，**未真机验证**） | 待定，见第 5 节 |
+| iOS | ArkUI-X（同上） | 工程就绪，待 Mac 出包 | 见 docs/release/ios-build-guide.md |
 
 - 本地仓库根目录：`D:/Develop/Counselorworkstation`（2026-12-15 由用户从「辅导员工作台」手动改名）。
 - 远程：`https://github.com/xpsmsn/zuel-student-workstation`，**公开仓库**。远程仓库名与本地文件夹名无关，不要跟着改。
@@ -90,8 +91,13 @@ Counselorworkstation/
 - 三级灰对比度 2.6:1，低于 4.5:1，有驳回风险；以 AGC 提交页实测为准。
 - 邀测流程未走完：实名 → AGC 建应用 → 证书 Profile → 传 .app。
 
-### 5.3 多端开发启动（用户意向，未排期）
-- 先跑 `ace analysis` 出适配清单；挑一个含真实数据读写的页面跑通安卓版验证复用率；iOS 等 Mac 环境就绪再启动。
+### 5.3 多端开发（2026-12-15 已启动，详见 docs/reports/arkui-x-android-ios-report.md）
+- **安卓 APK 已在本机构建成功**：`harmony/release-out/android/鹿晓南工作台-Android-1.0.2.apk`（arm64，debug 签名，未真机验证）。构建：`cd harmony && bash scripts/build-android.sh`。
+- 环境：ArkUI-X SDK 6.1.1.100（API 24）在 `C:/Users/xpsms/AppData/Local/ArkUI-X/Sdk/24`；JDK17 `D:/Develop/jdk-17`；Android SDK `D:/Android/sdk`；ace 配置与坑位见报告第 2 节。
+- 代码适配：新增 `common/Platform.ets`（桥接 + 剪贴板），UiHelper/三个 Tab/MineTab 小改；鸿蒙回归构建已通过。安卓原生桥 `WorkstationBridge.java` 已实现（复制/打开链接/拨号）。
+- **iOS**：宿主工程已定制（Bundle ID/应用名/图标/版本），Windows 无法编译；脚本 `scripts/build-ios.sh` + 指南 `docs/release/ios-build-guide.md` 已备好，OC 版桥接待补。
+- 待办：安卓真机验证（优先）、正式签名、iOS Mac 出包、扫码桥接（可选）。安卓/iOS 暂无首启隐私弹窗，上架前按渠道要求补。
+- 本次改动**尚未 git 提交**（用户未明确要求）；`.arkui-x/` 源码与配置应入库，构建产物已在 harmony/.gitignore 排除。
 
 ## 6. 新会话操作清单
 

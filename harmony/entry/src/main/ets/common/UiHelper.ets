@@ -3,6 +3,7 @@
 import { UIContext } from '@kit.ArkUI';
 import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { bridgeCall } from './Platform';
 
 const LOG_DOMAIN: number = 0x0001;
 
@@ -18,11 +19,16 @@ export async function openExternalLink(ui: UIContext, url: string): Promise<void
     showToast(ui, '暂时无法打开链接');
     return;
   }
-  const context: common.UIAbilityContext = host as common.UIAbilityContext;
+  // openLink 未标记跨平台，用 ESObject 动态调用；安卓/iOS 上会落到桥接分支
+  const context: ESObject = host as ESObject;
   try {
     await context.openLink(url);
+    return;
   } catch (err) {
     hilog.info(LOG_DOMAIN, 'OpenLink', '打开链接未成功：%{public}s', JSON.stringify(err));
+  }
+  const ok: boolean = await bridgeCall('openUrl', 'url', url);
+  if (!ok) {
     showToast(ui, '未能打开，请确认已安装对应的应用');
   }
 }
@@ -35,16 +41,21 @@ export async function dialNumber(ui: UIContext, phone: string): Promise<void> {
     showToast(ui, '没有可拨打的号码');
     return;
   }
-  const context: common.UIAbilityContext = host as common.UIAbilityContext;
   // 系统里的「电话」应用声明的是 viewData + tel 协议，用这个才跳得过去
   const want: Want = {
     action: 'ohos.want.action.viewData',
     uri: 'tel:' + number
   };
+  // startAbility 未标记跨平台，用 ESObject 动态调用；安卓/iOS 上会落到桥接分支
+  const context: ESObject = host as ESObject;
   try {
     await context.startAbility(want);
+    return;
   } catch (err) {
     hilog.info(LOG_DOMAIN, 'Dial', '打开拨号未成功：%{public}s', JSON.stringify(err));
+  }
+  const ok: boolean = await bridgeCall('dial', 'number', number);
+  if (!ok) {
     showToast(ui, '未能打开拨号界面');
   }
 }

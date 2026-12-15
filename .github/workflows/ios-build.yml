@@ -1,0 +1,71 @@
+# iOS 端构建（ArkUI-X 路线）。公共仓库的 macOS 标准运行器免费。
+# 产物为模拟器 .app（未签名），用于验证编译与启动；真机/上架包需 Apple 开发者证书，另行配置。
+name: iOS Build (ArkUI-X)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'harmony/**'
+      - '.github/workflows/ios-build.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Cache ArkUI-X environment
+        uses: actions/cache@v4
+        with:
+          path: ~/arkui-x-ci
+          key: arkui-x-ci-mac-arm64-6.1.1.100-oh26-v1
+
+      - name: Setup ArkUI-X environment
+        run: bash harmony/scripts/ci/setup-macos.sh
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes | head -10
+
+      - name: Build iOS simulator app
+        working-directory: harmony
+        env:
+          ARKUIX_SDK_HOME: /Users/runner/arkui-x-ci/Sdk
+        run: |
+          export PATH="$HOME/arkui-x-ci/Sdk/24/arkui-x/toolchains/bin:$HOME/arkui-x-ci/ohpm-shim/bin:$PATH"
+          ace check || true
+          python3 scripts/cross_swap.py apply
+          trap 'python3 scripts/cross_swap.py restore' EXIT
+          ace build ios --debug --simulator
+
+      - name: Locate artifacts
+        if: always()
+        working-directory: harmony
+        run: |
+          find .arkui-x/ios -maxdepth 4 \( -name "*.app" -o -name "*.ipa" \) 2>/dev/null || true
+          ls -la .arkui-x/ios/build 2>/dev/null || true
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-app
+          path: |
+            harmony/.arkui-x/ios/build/**/*.app
+            harmony/.arkui-x/ios/build/**/*.ipa
+          if-no-files-found: warn
+          retention-days: 14
