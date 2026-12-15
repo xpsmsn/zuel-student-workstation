@@ -163,6 +163,47 @@ cd app && npm run build                 # 出 .msi 与 .exe
 
 ---
 
+# 📱 鸿蒙版：构建与发布
+
+鸿蒙工程在 `harmony/`，ArkTS / ArkUI 原生开发，与桌面版同仓库管理。详细结构见 [harmony/README.md](harmony/README.md)。
+
+## 开发环境
+
+- **DevEco Studio**（含 HarmonyOS SDK），用 DevEco 直接打开 `harmony/` 目录即可
+- 工程路径必须全英文
+- 真机调试：手机开 USB 调试连电脑
+
+## 日常构建
+
+```bash
+cd harmony
+bash scripts/build-and-install.sh   # 一键构建、签名、安装到手机并打开
+bash scripts/build-release.sh       # 出上架用的 .app 包
+```
+
+> 签名材料在 `harmony/signing/`，**不入库、不外传**。克隆仓库后需要自己生成签名
+> （DevEco 的自动签名即可跑真机调试；上架要 AGC 的发布证书与 Profile）。
+
+## 分发渠道
+
+鸿蒙版**不走 GitHub Releases**：`.app` 包上传 AppGallery Connect（AGC）「软件包管理」，
+走邀请测试 / 正式发布。流程见 `docs/release/harmony-beta-release-guide.docx` 与
+`docs/release/harmony-store-publish-manual.docx`。
+
+## 改鸿蒙界面
+
+- 页面在 `harmony/entry/src/main/ets/pages/tabs/`，数据层在 `model/`
+- 品牌色 `#1E5A63`，与桌面版一致；设计规范同样参考 `docs/design/visual-design-spec.md`
+- 数据格式与桌面版对齐（见 `harmony/docs/data-format-spec-draft.md`），改字段要两端同步考虑
+
+## Android / iOS（规划中）
+
+路线定为 **ArkUI-X**：复用现有 ArkTS / ArkUI 代码，安卓 / iOS 宿主工程自动生成在
+`harmony/.arkui-x/` 下。迁移第一步是 `ace modify` + `ace analysis` 量化不支持的 API；
+iOS 出包需要 macOS + Xcode + Apple 开发者账号，安卓 APK 可在 Windows 构建。
+
+---
+
 # 🤖 用 WorkBuddy 这类 AI 工具二次开发
 
 > 这一节写给**完全不想看代码、只想用对话改东西**的老师 / 同事。
@@ -241,5 +282,6 @@ cd app && npm run build                 # 出 .msi 与 .exe
 - [README.md](README.md) —— 项目概览 + 下载
 - [CHANGELOG.md](CHANGELOG.md) —— 历史改了什么
 - [docs/design/visual-design-spec.md](docs/design/visual-design-spec.md) —— 12 条铁律
+- [harmony/README.md](harmony/README.md) —— 鸿蒙工程结构与构建脚本
 - [.build/README.md](.build/README.md) —— 构建 / 测试脚本说明
 - [.build/test/](.build/test/) —— 28 个真实数据回归测试，看断言就能学怎么用 API

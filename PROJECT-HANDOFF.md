@@ -30,7 +30,7 @@ Counselorworkstation/
 │   ├── entry/、AppScope/、scripts/、signing/（签名材料，不入库）、release-out/（.app 产物，不入库）
 │   └── 未来 .arkui-x/android、.arkui-x/ios 会生成在这里
 ├── docs/
-│   ├── design/                 ← 视觉规范、评审整改记录；samples/（虚构数据样品图）、comparisons/（真机对照图，含真实数据！）
+│   ├── design/                 ← 视觉规范、评审整改记录；samples/（虚构数据样品图）；真机对照图已移出仓库（见 archive/privacy-removed-20261215/）
 │   ├── requirements/、reports/、references/、release/（含 privacy-policy.html、harmony-beta-release-guide.docx）
 ├── store-assets/harmony/       ← 商店图标、素材、上架截图（截图不入库）、app-icons/
 ├── release/                    ← 桌面版打包产物目录（install-notes.txt 在此）
@@ -44,16 +44,25 @@ Counselorworkstation/
 
 ## 3. 2026-12-15 已完成的工作（git 可查）
 
+原 5 个未推送提交（3af4ca6 / efd861e / 3626788 / 76ef4f8 / dfe1cf4，含隐私截图）已重写为干净提交：
+
 | 提交 | 内容 |
 |---|---|
-| `3af4ca6` | 整理前留底：根目录散落的 57 个文档/图片入库 |
-| `efd861e` | 多端重组：鸿蒙工程并入 harmony/；文档按 design/requirements/reports/release 归类；素材入 store-assets；旧料入 archive |
-| `3626788` | 路径英文化：100 个中文文件/目录改英文，35 个文件的引用同步更新 |
-| `76ef4f8` | 根目录实际更名 Counselorworkstation 后的路径同步；make-release.py 改相对定位 |
+| `57d9621` | 多端重组 + 路径英文化 + 隐私清理（合并自上述 5 个提交，隐私文件不再出现在任何待推送历史中） |
+| 后续提交 | README 重写为双平台版、DEVELOPING 补鸿蒙构建章节、CHANGELOG 补重组记录、本文件更新 |
 
-**以上提交均未推送**（本地领先 origin/main）。推送前必须完成第 6 节的隐私门禁。
+隐私清理明细（原件均本地留档于 `archive/privacy-removed-20261215/` 与 `.build/archive/`）：
+- comparisons/ 5 张真机截图 → archive/privacy-removed-20261215/comparisons/
+- visual-refactor-plan.docx 两张含真实师生信息的内嵌图 → 占位图（原件同目录留档）；
+  redesign-review-issues.docx 内嵌图经逐张核验为虚构样品与空日程页，未动
+- verify-real.js（写死真实学号/姓名/成绩）→ .build/archive/verify-real.js
+- workstation.html 注释中 2 处真实学号、test-v196.js 中真实同事姓名 → 虚构示例
+- docs/design/assets/ 与 samples/ 全部图片逐张核验为虚构演示数据，可公开
+
+**均未推送**。推送前需用户过目 README（已要求）并明确同意。
 
 验证过的链路：`node .build/sync/build-desktop.js` 正常生成桌面版；`.build/test/read-xlsx.py` 正常读模板；鸿蒙构建脚本全用相对路径，DevEco 装在 `D:/Develop/DevEco Studio`。
+注意：test-v196 / test-library / test-import 在 HEAD 上本就有失败项与 lsGet 报错（脱敏前后一致，非本次改动引入），待修。
 
 ## 4. 已定决策与约定（不要推翻重来）
 
@@ -67,11 +76,11 @@ Counselorworkstation/
 
 ## 5. 未完成事项（按优先级）
 
-### 5.1 GitHub 仓库重写与推送（方案已确认，等用户三个决定）
-- 待决定：① 仓库保持公开还是转私有；② 含真实数据的截图**移出仓库**还是**换虚构样品图**；③ 改完直接推送还是先过目。
-- 隐私门禁对象：`docs/design/comparisons/` 4 张真机截图（含用户本人姓名职务、可能含真实学生名单）、`docs/reports/redesign-review-issues.docx` 与 `visual-refactor-plan.docx` 内嵌截图（3–4 张）。`samples/` 17 张已确认虚构，可公开。
-- README 重写范围：双平台介绍、平台支持表（Android/iOS 标注规划中）、鸿蒙分发方式、新目录结构树、修正「全程离线」表述（鸿蒙版有可选局域网同步）；配套 DEVELOPING.md 加鸿蒙构建章节、CHANGELOG 补重组记录；仓库简介与 topics 加 harmonyos/arkts。
+### 5.1 GitHub 推送（三个决定已定，等用户过目 README）
+- 已定：① 仓库保持公开；② 隐私截图移出仓库（已完成，见第 3 节）；③ README 写完先给用户过目再推送。README / DEVELOPING / CHANGELOG 已改完。
+- 推送时配套：仓库简介与 topics 加 harmonyos/arkts（需用户在 GitHub 操作或授权后进行）。
 - 不动：桌面版 Releases 附件、版本号、CI 配置。
+- **新发现的遗留风险（待用户决定）**：已推送的公开历史中，`中南大学生工作台.html`（workstation.html 旧名）注释含 2 处真实学号，`.build/test/verify-real.js` 含真实学号、1 个真实姓名与真实成绩。当前 HEAD 已脱敏，但旧历史仍可公开访问。彻底清除需重写公开历史 + force push（或转私有重建），影响面大，未征得同意前不动。
 
 ### 5.2 鸿蒙 1.0.2 发布遗留（详见 docs/release/harmony-beta-release-guide.docx）
 - AGC 实际提交的是 1.0.2 还是旧 1.0.1，待确认。
