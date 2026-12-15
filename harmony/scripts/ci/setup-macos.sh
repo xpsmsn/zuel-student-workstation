@@ -15,33 +15,41 @@ ROOT="${ARKUIX_CI_ROOT:-$HOME/arkui-x-ci}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LICENSES="$SCRIPT_DIR/licenses"
 
-ARKUIX_URL="https://contentcenter-drcn.dbankcdn.cn/pub_1/DevEcoSpace_1_900_9/8e/v3/y0pp6BviSuewxZ7RlckZ0Q/himCFIF5Sn2VVQpVdS9VMQ.zip"
+ARKUIX_URL="https://contentcenter-drcn.dbankcdn.com/pub_1/DevEcoSpace_1_900_9/8e/v3/y0pp6BviSuewxZ7RlckZ0Q/himCFIF5Sn2VVQpVdS9VMQ.zip"
 ARKUIX_SHA="acc914e6d7a1922fe046fd93e79a86aa3b87c51d68d577c38853df7669fd8729"
-OH_ETS_URL="https://contentcenter-drcn.dbankcdn.cn/pub_1/DevEcoSpace_1_900_9/ed/v3/P6t1TUSwT-KrknHbzlLc2Q/sG18b1drQ-iULZdEL1UkBA.zip"
+OH_ETS_URL="https://contentcenter-drcn.dbankcdn.com/pub_1/DevEcoSpace_1_900_9/ed/v3/P6t1TUSwT-KrknHbzlLc2Q/sG18b1drQ-iULZdEL1UkBA.zip"
 OH_ETS_SHA="b2c980ee858d8516acb361b489425c9c1347b776bdc6baf682d5043619f9ccb4"
-OH_JS_URL="https://contentcenter-drcn.dbankcdn.cn/pub_1/DevEcoSpace_1_900_9/2e/v3/canM1FWcTBe3JvTF8RPTOg/W7sbLUDDSoyCFWRneflYEA.zip"
+OH_JS_URL="https://contentcenter-drcn.dbankcdn.com/pub_1/DevEcoSpace_1_900_9/2e/v3/canM1FWcTBe3JvTF8RPTOg/W7sbLUDDSoyCFWRneflYEA.zip"
 OH_JS_SHA="c084afa6e4340d85ac5985b14a95c8d33847c2200719ed85a5e9839492734f86"
-OH_TC_URL="https://contentcenter-drcn.dbankcdn.cn/pub_1/DevEcoSpace_1_900_9/aa/v3/Lw2Tvmh7RXmbmdLwodaQRg/U1cTt_VnTZqImnK-HjGYFg.zip"
+OH_TC_URL="https://contentcenter-drcn.dbankcdn.com/pub_1/DevEcoSpace_1_900_9/aa/v3/Lw2Tvmh7RXmbmdLwodaQRg/U1cTt_VnTZqImnK-HjGYFg.zip"
 OH_TC_SHA="cb751d4d79fa24fcf74b95d6e82c5ac32eed37f6463653f493b44d6cb2e0d3fa"
 
 mkdir -p "$ROOT" "$ROOT/dl"
 
-fetch() { # url sha dest
+fetch() { # url sha dest；.com 国际域名优先，失败回退 .cn；断点续传 + 全错误重试
   local url="$1" sha="$2" dest="$3"
   if [ -f "$dest" ]; then
     echo "已存在：$dest"
     return
   fi
-  echo "下载：$url"
-  curl -fL --retry 3 --retry-delay 5 --connect-timeout 30 -o "$dest.part" "$url"
-  local got
-  got="$(shasum -a 256 "$dest.part" | awk '{print $1}')"
-  if [ "$got" != "$sha" ]; then
-    echo "校验失败：期望 $sha 实得 $got" >&2
-    rm -f "$dest.part"
-    exit 1
-  fi
-  mv "$dest.part" "$dest"
+  local u got
+  for u in "$url" "${url/dbankcdn.com/dbankcdn.cn}"; do
+    echo "下载：$u"
+    if curl -fL --retry 8 --retry-all-errors --retry-delay 5 --connect-timeout 30 \
+         --speed-limit 10240 --speed-time 60 -C - -o "$dest.part" "$u"; then
+      got="$(shasum -a 256 "$dest.part" | awk '{print $1}')"
+      if [ "$got" = "$sha" ]; then
+        mv "$dest.part" "$dest"
+        return
+      fi
+      echo "校验失败：期望 $sha 实得 $got，换源重试" >&2
+      rm -f "$dest.part"
+    else
+      echo "下载失败，换源重试" >&2
+    fi
+  done
+  echo "两个源都失败：$dest" >&2
+  exit 1
 }
 
 # 解压 zip 到目标目录；兼容「zip 内带一层同名目录」与「直接是内容」两种结构
