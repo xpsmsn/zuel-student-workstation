@@ -196,7 +196,7 @@ function testContextMenu() {
  *   - 适配层 IIFE 必须在主 script 块**之后**追加（不污染主逻辑）
  */
 function testPrototypePurity() {
-  const proto = path.join(__dirname, '..', '..', '中南大学生工作台.html');
+  const proto = path.join(__dirname, '..', '..', 'workstation.html');
   const p = fs.readFileSync(proto, 'utf8');
   // 抓出所有 script 块，按出现顺序
   const blocks = [...p.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);

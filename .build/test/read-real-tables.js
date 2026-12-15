@@ -6,7 +6,7 @@ const fs = require('fs');
 const NODE_WS = 'C:/Users/xpsms/.workbuddy/binaries/node/workspace/node_modules';
 const { chromium } = require(path.join(NODE_WS, 'playwright'));
 
-const BASE = 'http://127.0.0.1:8899/中南大学生工作台.html';
+const BASE = 'http://127.0.0.1:8899/workstation.html';
 const files = process.argv.slice(2);
 
 (async () => {

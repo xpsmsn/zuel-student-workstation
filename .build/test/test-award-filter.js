@@ -5,7 +5,7 @@
    ③ 手动剔除名单（manualSids）
    ④ localStorage 持久化往返
 
-   用法: node .build/test/test-award-filter.js 中南大学生工作台.html */
+   用法: node .build/test/test-award-filter.js workstation.html */
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const html = fs.readFileSync(process.argv[2], 'utf8');
 

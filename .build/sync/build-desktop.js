@@ -2,7 +2,7 @@
 /**
  * 把单文件原型同步成桌面版前端。
  *
- *   中南大学生工作台.html   →   app/src/index.html
+ *   workstation.html   →   app/src/index.html
  *
  * 两边只差**一处**：桌面版在 </body> 前多注入一段「桌面适配层」脚本。
  * 原型文件本身保持不变，双击仍可用浏览器直接打开（数据一样存在浏览器里）。
@@ -33,7 +33,7 @@ try {
 const SELFTEST = process.argv.includes('--selftest');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const SRC = path.join(ROOT, '中南大学生工作台.html');
+const SRC = path.join(ROOT, 'workstation.html');
 const OUT_DIR = path.join(ROOT, 'app', 'src');
 const OUT = path.join(OUT_DIR, 'index.html');
 

@@ -22,7 +22,7 @@
 注意:
     · 表里可能含真实姓名/身份证/手机号 —— 本工具只打印取值样例，**不做任何写操作**；
       要更稳妥就加 --no-samples。真实表请放在 output/（.gitignore 已忽略）里，别放仓库根目录。
-    · 表头行的判定**与原型 locateHeaderRow 完全同一条规则**（中南大学生工作台.html:7901）：
+    · 表头行的判定**与原型 locateHeaderRow 完全同一条规则**（workstation.html:7901）：
       前 20 行里 ① 先找「同时含学号与姓名」的行 → ② 再找「含学号」的行 → ③ 都没有才退回第 1 行。
       列名会先过一遍别名表再判断，所以「学号/职工号」也算学号。
       ⚠️ 这条必须与程序一致 —— 本工具的全部价值就是"预测程序会怎么读"。
@@ -41,7 +41,7 @@ except Exception:
 import openpyxl
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PROTOTYPE = os.path.join(ROOT, "中南大学生工作台.html")
+PROTOTYPE = os.path.join(ROOT, "workstation.html")
 
 # 表头行判定：与原型 locateHeaderRow 同口径（前 20 行，先找「学号+姓名」，再找「学号」）
 HEADER_SCAN_ROWS = 20

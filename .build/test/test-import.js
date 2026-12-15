@@ -1,5 +1,5 @@
 /* v1.9.2 导入增强回归测试
-   用法: node .build/test-import.js 中南大学生工作台.html
+   用法: node .build/test-import.js workstation.html
 
    覆盖的四件事（对应辅导员提的 1 / 2 / 5）：
      [1] 表头不在第 1 行的表（「入党积极分子名册」真实结构：前 3 行是标题带/盖章/填报日期）
@@ -12,7 +12,7 @@
 
    桩设计沿用 test-library.js：DOM 元素按 id 缓存，localStorage 用 Map 顶替。 */
 const fs = require('fs'), vm = require('vm');
-const html = fs.readFileSync(process.argv[2] || '中南大学生工作台.html', 'utf8');
+const html = fs.readFileSync(process.argv[2] || 'workstation.html', 'utf8');
 
 let failN = 0;
 const fail = m => { console.error('  ✗ ' + m); failN++; };

@@ -4,7 +4,7 @@ token 从本机 Git 凭据管理器里取（不写死、不打印）。"""
 import json, os, subprocess, urllib.parse, urllib.request
 
 REPO = 'xpsmsn/zuel-student-workstation'
-BASE = r'D:\Develop\辅导员工作台\发布'
+BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'release')  # 相对脚本定位，根目录改名不再受影响
 
 # ① 取本机已授权的 GitHub token（GCM 存的）
 p = subprocess.run(['git', 'credential', 'fill'],
@@ -48,7 +48,7 @@ NOTES = '''## v1.9 首发
 Windows 10/11 64 位，需要 Microsoft Edge WebView2 运行时（Win11 与多数 Win10 已有，
 安装器内嵌引导程序，缺的机器会自动装）。不需要 Node.js / Rust / .NET。
 
-详细用法见仓库内的 `中南大学生工作台-用户使用手册.docx`。
+详细用法见仓库内的 `user-manual.docx`。
 
 > 说明：仓库里不含安装包本体（二进制不入库），三个文件在本 Release 的 Assets 里。
 > clone 后要先跑 `node .build/sync/build-desktop.js` 再 `tauri build`。

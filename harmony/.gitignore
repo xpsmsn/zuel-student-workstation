@@ -1,0 +1,15 @@
+/node_modules
+/oh_modules
+/local.properties
+/.idea
+**/build
+/.hvigor
+.cxx
+/.clangd
+/.clang-format
+/.clang-tidy
+**/.test
+/.appanalyzer
+# 签名材料与应用密钥，包含密码和密钥，不要提交
+/signing
+/AppScope/resources/rawfile/agconnect-services.json

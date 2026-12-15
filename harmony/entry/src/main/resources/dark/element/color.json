@@ -1,0 +1,96 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#101718"
+    },
+    {
+      "name": "brand",
+      "value": "#6FC7D0"
+    },
+    {
+      "name": "brand_strong",
+      "value": "#8FDCE3"
+    },
+    {
+      "name": "brand_soft",
+      "value": "#163A3E"
+    },
+    {
+      "name": "accent",
+      "value": "#E0A263"
+    },
+    {
+      "name": "accent_soft",
+      "value": "#33261A"
+    },
+    {
+      "name": "page_bg",
+      "value": "#101718"
+    },
+    {
+      "name": "card_bg",
+      "value": "#1B2426"
+    },
+    {
+      "name": "card_bg_soft",
+      "value": "#222D2F"
+    },
+    {
+      "name": "line",
+      "value": "#2C3739"
+    },
+    {
+      "name": "hairline",
+      "value": "#232B2D"
+    },
+    {
+      "name": "danger",
+      "value": "#F07A70"
+    },
+    {
+      "name": "danger_soft",
+      "value": "#3A1E1C"
+    },
+    {
+      "name": "text_primary",
+      "value": "#F1F4F4"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#B7C0C1"
+    },
+    {
+      "name": "text_tertiary",
+      "value": "#828C8E"
+    },
+    {
+      "name": "scrim",
+      "value": "#99000000"
+    },
+    {
+      "name": "scrim_heavy",
+      "value": "#CC000000"
+    },
+    {
+      "name": "text_on_dark_secondary",
+      "value": "#B7C0C1"
+    },
+    {
+      "name": "fill_on_dark",
+      "value": "#24FFFFFF"
+    },
+    {
+      "name": "gender_female",
+      "value": "#E08BB4"
+    },
+    {
+      "name": "gender_male",
+      "value": "#7FB6D9"
+    },
+    {
+      "name": "priority_mid",
+      "value": "#E0A263"
+    }
+  ]
+}

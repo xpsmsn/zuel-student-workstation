@@ -23,7 +23,7 @@
 | `ZUEL-StudentWorkstation-v2.8.1-Portable.exe` | `ZUEL 辅导员工作台-v2.8.1-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
 | `ZUEL-StudentWorkstation-v2.8.1-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.1-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
 | `ZUEL-StudentWorkstation-v2.8.1-macOS.dmg` | `ZUEL 辅导员工作台-v2.8.1-macOS.dmg` | **Mac**：把程序拖进「应用程序」。Intel 与 Apple 芯片（M 系列）通用 |
-| `ZUEL-StudentWorkstation-Template.xlsx` | `学生信息模板（全量版）.xlsx` | **手里没有现成的表？** 填这张：50 列，只有姓名和学号必填 |
+| `ZUEL-StudentWorkstation-Template.xlsx` | `student-template-full.xlsx` | **手里没有现成的表？** 填这张：50 列，只有姓名和学号必填 |
 | `install-notes.txt` | `安装说明.txt` | 打印版说明 |
 
 **运行环境**：Windows 10 / 11（64 位）；macOS 用 .dmg。程序自带界面运行环境，无需另外安装。
@@ -86,14 +86,14 @@
 ## 🏗 仓库结构
 
 ```
-中南大学生工作台.html        ← 产品本体（单文件，改这个；界面显示为「ZUEL 辅导员工作台」）
+workstation.html        ← 产品本体（单文件，改这个；界面显示为「ZUEL 辅导员工作台」）
 app/                         ← 桌面版（Tauri 套壳）
   src/index.html               自动生成，不要手改
   src-tauri/tauri.conf.json    产品名、identifier、图标、打包配置
 docs/design/                 ← 视觉设计规范 + UI 评审报告与逐轮整改核验
- 视觉设计规范.md              ← 改界面前必读（字阶 / 圆角 / 色彩 / 焦点 / 排序等硬约束）
+ visual-design-spec.md              ← 改界面前必读（字阶 / 圆角 / 色彩 / 焦点 / 排序等硬约束）
 .build/                      ← 构建与测试脚本（[目录说明](.build/README.md)）
-发布/                         ← 打好包的安装程序
+release/                         ← 打好包的安装程序
 CHANGELOG.md                 ← 更新日志
 QUICKSTART.md                ← 第一次用？3 分钟走完
 DEVELOPING.md                ← 想改成你们学校的版本？看这里

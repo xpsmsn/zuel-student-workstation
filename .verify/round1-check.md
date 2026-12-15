@@ -1,6 +1,6 @@
 # 第一轮整改 · 核验记录（静态）
 
-对象：`app/src/index.html`（构建产物；源文件为 `中南大学生工作台.html`）
+对象：`app/src/index.html`（构建产物；源文件为 `workstation.html`）
 
 ## ① 焦点环：新规则能否压过历史那些 `outline:none`
 

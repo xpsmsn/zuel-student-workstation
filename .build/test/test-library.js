@@ -1,5 +1,5 @@
 /* 内容库三件（校务导航/常用模板/制度速查）+ 工作笔记 回归测试
-   用法: node .build/test-library.js 中南大学生工作台.html
+   用法: node .build/test-library.js workstation.html
    桩设计沿用 test-delete-backup.js：DOM 元素按 id 缓存（同一 id 读到同一对象），
    askConfirm 抓 onOk 回调，window.open 记录到 __opened。 */
 const fs = require('fs'), vm = require('vm');

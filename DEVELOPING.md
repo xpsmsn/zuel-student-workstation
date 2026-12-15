@@ -10,7 +10,7 @@
 
 ## 这份产品的一个特点
 
-**整个产品就一个 HTML 文件**：`中南大学生工作台.html`（约 1.2 万行）。
+**整个产品就一个 HTML 文件**：`workstation.html`（约 1.2 万行）。
 
 - 没有 `node_modules`，没有 `package.json` 在产品代码里（桌面版 `app/` 才有，但那是壳）
 - 没有构建步骤 —— 改完双击 .html 就能跑
@@ -43,7 +43,7 @@ cd zuel-student-workstation
 
 浏览器版**什么都不用装**：
 
-- 直接双击 `中南大学生工作台.html` 就能用（推荐 Chrome / Edge）
+- 直接双击 `workstation.html` 就能用（推荐 Chrome / Edge）
 - 想看桌面版效果？跑下面这行：
 
 ```bash
@@ -61,7 +61,7 @@ npm run dev   # 桌面版开发模式（带热重载）
 
 ### 1. 产品名 / 英文缩写
 
-打开 `中南大学生工作台.html`，**搜索替换**：
+打开 `workstation.html`，**搜索替换**：
 
 | 搜索 | 替换成 | 说明 |
 |---|---|---|
@@ -92,7 +92,7 @@ npm run dev   # 桌面版开发模式（带热重载）
 
 ### 3. 校务系统地址
 
-打开 `中南大学生工作台.html`，搜 `ZUEL_SYS`。这是几个**真实系统链接**的占位符，按下表替换：
+打开 `workstation.html`，搜 `ZUEL_SYS`。这是几个**真实系统链接**的占位符，按下表替换：
 
 | 旧值 | 替换成 |
 |---|---|
@@ -102,7 +102,7 @@ npm run dev   # 桌面版开发模式（带热重载）
 
 ### 4. 字段别名表（你们学校成绩表列名不一样时）
 
-打开 `中南大学生工作台.html`，搜 **「字段别名表」**。这是软件识别 Excel 列名的规则表。
+打开 `workstation.html`，搜 **「字段别名表」**。这是软件识别 Excel 列名的规则表。
 
 每行像这样：
 ```js
@@ -119,7 +119,7 @@ npm run dev   # 桌面版开发模式（带热重载）
 
 ### 5. 校徽图标
 
-替换 `assets/校徽.ico`（桌面版要用）和 `app/src-tauri/icons/icon.ico`（Tauri 打包用）。
+替换 `assets/school-badge.ico`（桌面版要用）和 `app/src-tauri/icons/icon.ico`（Tauri 打包用）。
 
 新校徽图标要 .ico 格式（Windows）和 .icns 格式（Mac）。可以用现成工具：
 
@@ -140,11 +140,11 @@ python .build/pack/make-icns.py    # 同上 .icns
 改完之后必须跑一遍：
 
 ```bash
-node .build/test/check-syntax.js     中南大学生工作台.html
-node .build/test/test-library.js     中南大学生工作台.html
-node .build/test/test-import.js      中南大学生工作台.html
-node .build/test/test-v196.js        中南大学生工作台.html
-node .build/test/test-delete-backup.js 中南大学生工作台.html
+node .build/test/check-syntax.js     workstation.html
+node .build/test/test-library.js     workstation.html
+node .build/test/test-import.js      workstation.html
+node .build/test/test-v196.js        workstation.html
+node .build/test/test-delete-backup.js workstation.html
 node .build/test/test-desktop.js     app/src/index.html
 ```
 
@@ -184,7 +184,7 @@ cd app && npm run build                 # 出 .msi 与 .exe
 ```
 我们的教务系统导出的成绩表列名叫 StudentID / FullName / Major，
 软件原来认的是 学号 / 姓名 / 专业。请帮我加上字段别名。
-提示：搜 中南大学生工作台.html 里的「字段别名表」，在那个数组里加 3 行。
+提示：搜 workstation.html 里的「字段别名表」，在那个数组里加 3 行。
 ```
 
 ## 用对话改样式
@@ -192,7 +192,7 @@ cd app && npm run build                 # 出 .msi 与 .exe
 界面有**硬性规则**，先让 AI 读规范：
 
 ```
-请先读 docs/design/视觉设计规范.md 全文（共 12 条铁律），然后告诉我
+请先读 docs/design/visual-design-spec.md 全文（共 12 条铁律），然后告诉我
 "已读完，准备就绪"，我再告诉你具体要改什么。
 ```
 
@@ -207,7 +207,7 @@ cd app && npm run build                 # 出 .msi 与 .exe
 ```
 
 > 内容库三件（校务导航 / 常用模板 / 制度速查）是**模板化设计**——复制其中一件的代码改字段最快。
-> 但要注意：本项目**强约定 12 条铁律**（栅格、字号、圆角、hover 规则），AI 必须先读 `docs/design/视觉设计规范.md` 才能写对。
+> 但要注意：本项目**强约定 12 条铁律**（栅格、字号、圆角、hover 规则），AI 必须先读 `docs/design/visual-design-spec.md` 才能写对。
 
 ## 用对话出包
 
@@ -215,7 +215,7 @@ cd app && npm run build                 # 出 .msi 与 .exe
 请帮我出 v1.0 安装包：
 1. 把 app/src-tauri/tauri.conf.json 的 version 改成 1.0.0
 2. 跑 npm run build（cd app && npm run build）
-3. 用 python .build/pack/pack-release.py 把产物放进 发布/
+3. 用 python .build/pack/pack-release.py 把产物放进 release/
 4. 提示我人工 commit + push（git push 你可能没权限）
 ```
 
@@ -229,9 +229,9 @@ cd app && npm run build                 # 出 .msi 与 .exe
 |---|---|---|
 | 桌面版改了原型没生效 | `app/src/index.html` 没同步 | 跑 `node .build/sync/build-desktop.js` |
 | 改了样式浏览器没变化 | 浏览器缓存 | Ctrl+F5 强制刷新 / 关掉重开 |
-| 改完点按钮报错 | JS 写错了 | 跑 `node .build/test/check-syntax.js 中南大学生工作台.html` 看哪一行错 |
+| 改完点按钮报错 | JS 写错了 | 跑 `node .build/test/check-syntax.js workstation.html` 看哪一行错 |
 | 改了 `identifier` 后旧数据找不到了 | `identifier` 决定数据文件夹，改了就找不到 | ⚠️ **永远不要改 identifier**（除非你一开始就没发过包） |
-| 改了样式但被旧规则盖住 | 样式层叠顺序 | 看 `docs/design/视觉设计规范.md` 第 14-15 行 —— 加在文件末尾的 `<style id="award-notion-fix">` 覆盖层里 |
+| 改了样式但被旧规则盖住 | 样式层叠顺序 | 看 `docs/design/visual-design-spec.md` 第 14-15 行 —— 加在文件末尾的 `<style id="award-notion-fix">` 覆盖层里 |
 
 ---
 
@@ -240,6 +240,6 @@ cd app && npm run build                 # 出 .msi 与 .exe
 - [QUICKSTART.md](QUICKSTART.md) —— 第一次用？3 分钟走完
 - [README.md](README.md) —— 项目概览 + 下载
 - [CHANGELOG.md](CHANGELOG.md) —— 历史改了什么
-- [docs/design/视觉设计规范.md](docs/design/视觉设计规范.md) —— 12 条铁律
+- [docs/design/visual-design-spec.md](docs/design/visual-design-spec.md) —— 12 条铁律
 - [.build/README.md](.build/README.md) —— 构建 / 测试脚本说明
 - [.build/test/](.build/test/) —— 28 个真实数据回归测试，看断言就能学怎么用 API

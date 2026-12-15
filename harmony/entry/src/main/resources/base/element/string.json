@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "鹿晓南辅导员工作台"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "鹿晓南辅导员工作台"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "鹿晓南辅导员工作台"
+    },
+    {
+      "name": "perm_internet_reason",
+      "value": "用于在同一无线网络下与电脑端工作台之间同步数据"
+    }
+  ]
+}

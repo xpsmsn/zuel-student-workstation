@@ -107,19 +107,19 @@ def main():
     # macOS 的 dmg 不在本机产出（Windows 编不出 Mac 程序），由 GitHub Actions 构建后下载过来。
     # 有就一起上传，没有只提醒、不中断（免得因为这个可选项把整个发布卡住）。
     mac = (f"ZUEL 辅导员工作台-{tag}-macOS.dmg", f"ZUEL-StudentWorkstation-{tag}-macOS.dmg")
-    if os.path.isfile(os.path.join(ROOT, "发布", mac[0])):
+    if os.path.isfile(os.path.join(ROOT, "release", mac[0])):
         files.append(mac)
     else:
         print(f"⚠️ 没有找到 macOS 的 dmg（发布目录里没有 {mac[0]}），这次只发 Windows 三个包")
     for cn, _en in files:
-        p = os.path.join(ROOT, "发布", cn)
+        p = os.path.join(ROOT, "release", cn)
         if not os.path.isfile(p):
             sys.exit(f"缺少文件：{p}（先跑 .build/pack-release.py）")
 
     print(f"版本：{tag}")
     if DRY:
         for cn, en in files:
-            size = os.path.getsize(os.path.join(ROOT, "发布", cn))
+            size = os.path.getsize(os.path.join(ROOT, "release", cn))
             print(f"  将上传 {en}  ←  {cn}  ({size:,} bytes)")
         return
 
@@ -161,7 +161,7 @@ def main():
     # 3) 上传（大附件偶尔中断，重试三次）
     upload = rel["upload_url"].split("{")[0]
     for cn, en in files:
-        path = os.path.join(ROOT, "发布", cn)
+        path = os.path.join(ROOT, "release", cn)
         blob = open(path, "rb").read()
         for attempt in range(3):
             req = urllib.request.Request(

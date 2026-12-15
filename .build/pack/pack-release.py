@@ -44,7 +44,7 @@ except Exception:
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CONF = os.path.join(ROOT, "app", "src-tauri", "tauri.conf.json")
 RELEASE_DIR = os.path.join(ROOT, "app", "src-tauri", "target", "release")
-OUT_DIR = os.path.join(ROOT, "发布")
+OUT_DIR = os.path.join(ROOT, "release")
 
 # 中文用途名 → (英文用途名, 扩展名, 产物查找 glob)
 KINDS = [
@@ -64,7 +64,7 @@ NAMING_ONLY = [
 
 # 需要跟着同步文件名的文档
 DOCS = [
-    os.path.join(OUT_DIR, "安装说明.txt"),
+    os.path.join(OUT_DIR, "install-notes.txt"),
     os.path.join(ROOT, "README.md"),
     os.path.join(ROOT, ".build", "release-notes.md"),
     # §6.14 那张「用途 → 文件名」的命名表也必须跟着走：
@@ -225,7 +225,7 @@ def selftest(ver):
         ("中南大学生工作台-v1.9.5-macOS.dmg", f"ZUEL 辅导员工作台-{tag}-macOS.dmg"),
         ("ZUEL-StudentWorkstation-macOS.dmg", f"ZUEL-StudentWorkstation-{tag}-macOS.dmg"),
         # 不该被动的：产品名本身、其它文件
-        ("中南大学生工作台.html", "中南大学生工作台.html"),
+        ("workstation.html", "workstation.html"),
         ("ZUEL-StudentWorkstation-源码.zip", "ZUEL-StudentWorkstation-源码.zip"),
     ]
     bad = 0

@@ -34,7 +34,7 @@ function syncVersion() {
 
   /* ① HTML 的 APP_VER —— 正则替换，保留上方的说明注释 */
   {
-    const p = '中南大学生工作台.html';
+    const p = 'workstation.html';
     const s = read(p);
     const re = /(const APP_VER = ')[^']*(';)/;
     if (re.test(s)) {

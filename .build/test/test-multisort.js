@@ -9,7 +9,7 @@
    ② 奖学金页 —— awardSortBy/awardSortDrop + awardFiltered 内联的多级比较
       · 多级叠加、逐级放弃、放弃光了回到不排序
 
-   用法: node .build/test/test-multisort.js 中南大学生工作台.html */
+   用法: node .build/test/test-multisort.js workstation.html */
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const html = fs.readFileSync(process.argv[2], 'utf8');
 

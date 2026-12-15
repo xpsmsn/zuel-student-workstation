@@ -1,0 +1,92 @@
+# 项目接续指引（PROJECT-HANDOFF）
+
+> **给新会话的你：先读完本文再动手。** 本文件记录截至 2026-12-15 的项目状态、已定决策、未完成事项与操作约定，避免跨会话丢失上下文。项目事实以本文件 + git 历史为准；校内政策、AGC 规则等外部信息按最新官方口径核验。
+
+## 1. 项目是什么
+
+「ZUEL 辅导员工作台」（界面显示名，产品曾用名「中南大学生工作台」）：面向高校辅导员的本机学生工作台。数据只存本机，不上传服务器。
+
+| 端 | 技术 | 当前版本 | 分发渠道 |
+|---|---|---|---|
+| 桌面版（Windows / macOS） | 单文件 HTML + 原生 JS，Tauri 套壳 | v2.8.1 | GitHub Releases（安装包附件） |
+| 鸿蒙版（HarmonyOS NEXT） | ArkTS / ArkUI 原生 | v1.0.2 | AGC 邀请测试（.app 包，**不走 GitHub**） |
+| Android / iOS | 规划中，路线定为 **ArkUI-X** | 未启动 | 见第 5 节 |
+
+- 本地仓库根目录：`D:/Develop/Counselorworkstation`（2026-12-15 由用户从「辅导员工作台」手动改名）。
+- 远程：`https://github.com/xpsmsn/zuel-student-workstation`，**公开仓库**。远程仓库名与本地文件夹名无关，不要跟着改。
+- 品牌色 `#1E5A63`。鸿蒙版五页签：学生、日程、宿舍、内容库、我的。
+- 学生信息模板：50 列、8 组，仅姓名与学号必填。
+
+## 2. 目录结构（2026-12-15 重组 + 英文化后）
+
+```
+Counselorworkstation/
+├── workstation.html            ← 桌面版产品本体（单文件，改界面改这个）
+├── index.html                  ← 跳转页，指向 workstation.html
+├── student-template-full.xlsx  ← 学生信息模板源文件（被 .build 脚本引用）
+├── user-manual.docx            ← 用户使用手册（被出包脚本引用）
+├── app/                        ← Tauri 桌面壳；app/src/index.html 由脚本生成，勿手改
+├── harmony/                    ← 鸿蒙工程（原 D:/Develop/luxiaonan-workstation-harmony 搬入）
+│   ├── entry/、AppScope/、scripts/、signing/（签名材料，不入库）、release-out/（.app 产物，不入库）
+│   └── 未来 .arkui-x/android、.arkui-x/ios 会生成在这里
+├── docs/
+│   ├── design/                 ← 视觉规范、评审整改记录；samples/（虚构数据样品图）、comparisons/（真机对照图，含真实数据！）
+│   ├── requirements/、reports/、references/、release/（含 privacy-policy.html、harmony-beta-release-guide.docx）
+├── store-assets/harmony/       ← 商店图标、素材、上架截图（截图不入库）、app-icons/
+├── release/                    ← 桌面版打包产物目录（install-notes.txt 在此）
+├── archive/                    ← 本地归档：比赛材料、旧版文档、docgen-scripts/、harmony-manual-backups/（7 个手工备份）。整体不入库
+├── .backup/harmony-premove-backup-20261215/  ← 鸿蒙工程搬家前完整备份（含签名材料），不入库
+├── .build/                     ← 构建/测试/出包脚本（sync/ pack/ test/ 入库；archive/ 本地保留）
+└── images/、assets/            ← 界面截图素材（不入库）、校徽源文件 school-badge.ico
+```
+
+**原位不动的功能文件**：`workstation.html`、`student-template-full.xlsx`、`user-manual.docx`、`release/`、`.build/` 脚本——它们被构建与出包链路引用，移动前必须先改引用。
+
+## 3. 2026-12-15 已完成的工作（git 可查）
+
+| 提交 | 内容 |
+|---|---|
+| `3af4ca6` | 整理前留底：根目录散落的 57 个文档/图片入库 |
+| `efd861e` | 多端重组：鸿蒙工程并入 harmony/；文档按 design/requirements/reports/release 归类；素材入 store-assets；旧料入 archive |
+| `3626788` | 路径英文化：100 个中文文件/目录改英文，35 个文件的引用同步更新 |
+| `76ef4f8` | 根目录实际更名 Counselorworkstation 后的路径同步；make-release.py 改相对定位 |
+
+**以上提交均未推送**（本地领先 origin/main）。推送前必须完成第 6 节的隐私门禁。
+
+验证过的链路：`node .build/sync/build-desktop.js` 正常生成桌面版；`.build/test/read-xlsx.py` 正常读模板；鸿蒙构建脚本全用相对路径，DevEco 装在 `D:/Develop/DevEco Studio`。
+
+## 4. 已定决策与约定（不要推翻重来）
+
+1. **多端路线 = ArkUI-X**：复用现有 ArkTS/ArkUI 代码，安卓/iOS 宿主工程自动生成在 harmony/.arkui-x/ 下。不选 Flutter（重写成本不划算）。iOS 出包必须有 macOS + Xcode + Apple 开发者账号；安卓 APK 可在 Windows 构建。迁移第一步是 `ace modify` + `ace analysis` 量化不支持的 API。
+2. **隐私红线**（仓库公开）：signing/（密钥密码）、agconnect-services.json、release-out/、images/、上架截图、商店原图、archive/、.backup/、.scratch/ 一律不入库，.gitignore 已覆盖。真实学生数据绝不进 git。
+3. **中文保留范围**：界面显示名、报告正文、用户下载/导出拿到的文件名（应用内导出模板仍叫「学生信息模板（全量版）.xlsx」，见 workstation.html 的 TPL_XLSX_NAME 与 MineTab.ets 的 newFileNames）——这些是给人看的文案，不是开发路径，**不要英文化**。
+4. **鸿蒙分发**：.app 上传 AGC「软件包管理」，走邀请测试；GitHub Releases 只放桌面版安装包。
+5. **不伪造数据**：演示/样品用虚构数据（samples/ 已是虚构）；未核实的事实标「待核实」。
+6. **备份习惯已改**：鸿蒙工程有 git 历史后不再手工复制 backup 文件夹；archive/harmony-manual-backups/ 里的 7 个旧备份确认无用后可清理（需用户点头）。
+7. 旧空壳目录 `D:/Develop/辅导员工作台` 是客户端自动重建的会话脚手架，无项目文件，可删（需用户点头）；工作区应绑定 Counselorworkstation。
+
+## 5. 未完成事项（按优先级）
+
+### 5.1 GitHub 仓库重写与推送（方案已确认，等用户三个决定）
+- 待决定：① 仓库保持公开还是转私有；② 含真实数据的截图**移出仓库**还是**换虚构样品图**；③ 改完直接推送还是先过目。
+- 隐私门禁对象：`docs/design/comparisons/` 4 张真机截图（含用户本人姓名职务、可能含真实学生名单）、`docs/reports/redesign-review-issues.docx` 与 `visual-refactor-plan.docx` 内嵌截图（3–4 张）。`samples/` 17 张已确认虚构，可公开。
+- README 重写范围：双平台介绍、平台支持表（Android/iOS 标注规划中）、鸿蒙分发方式、新目录结构树、修正「全程离线」表述（鸿蒙版有可选局域网同步）；配套 DEVELOPING.md 加鸿蒙构建章节、CHANGELOG 补重组记录；仓库简介与 topics 加 harmonyos/arkts。
+- 不动：桌面版 Releases 附件、版本号、CI 配置。
+
+### 5.2 鸿蒙 1.0.2 发布遗留（详见 docs/release/harmony-beta-release-guide.docx）
+- AGC 实际提交的是 1.0.2 还是旧 1.0.1，待确认。
+- 托管隐私弹窗在**全新安装**下是否触发，未验证。
+- 隐私政策页首次返回曾退至桌面，原因未定位。
+- 三级灰对比度 2.6:1，低于 4.5:1，有驳回风险；以 AGC 提交页实测为准。
+- 邀测流程未走完：实名 → AGC 建应用 → 证书 Profile → 传 .app。
+
+### 5.3 多端开发启动（用户意向，未排期）
+- 先跑 `ace analysis` 出适配清单；挑一个含真实数据读写的页面跑通安卓版验证复用率；iOS 等 Mac 环境就绪再启动。
+
+## 6. 新会话操作清单
+
+1. 读本文件 → `git log --oneline -8` 与 `git status` 核对现状。
+2. 涉及推送：先过 5.1 隐私门禁，推送=公开，必须用户明确同意。
+3. 改桌面界面：先读 `docs/design/visual-design-spec.md`（字阶/圆角/色彩/焦点硬约束）；改完跑 `node .build/sync/build-desktop.js`。
+4. 改鸿蒙：DevEco 打开 harmony/；真机安装用 `bash harmony/scripts/build-and-install.sh`；出上架包用 `bash harmony/scripts/build-release.sh`（签名材料在 harmony/signing/release/，勿提交勿外传）。
+5. 用户偏好：反馈意见口语化、不用专业词汇、不加标题；交付物给可点击的文件链接；用户可能移动文件，处理前先确认实际位置。

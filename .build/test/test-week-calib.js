@@ -1,5 +1,5 @@
 // 周次校准回归：按开学日推算 / 手动校正成第 N 周 / 之后自动 +1 / 取消校正 / 存档不丢
-// 用法: node .build/test-week-calib.js 中南大学生工作台.html
+// 用法: node .build/test-week-calib.js workstation.html
 const fs = require('fs');
 const html = fs.readFileSync(process.argv[2], 'utf8');
 const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);

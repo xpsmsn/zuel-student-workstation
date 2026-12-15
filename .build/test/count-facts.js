@@ -1,7 +1,7 @@
 /* 从原型里静态核出「手册里要写的数字」，避免文档与实现不一致。
-   用法: node .build/count-facts.js [中南大学生工作台.html] */
+   用法: node .build/count-facts.js [workstation.html] */
 const fs = require('fs');
-const file = process.argv[2] || '中南大学生工作台.html';
+const file = process.argv[2] || 'workstation.html';
 const html = fs.readFileSync(file, 'utf8');
 const blocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
 const app = blocks.find(s => s.includes('function doImport'));

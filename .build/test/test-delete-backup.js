@@ -1,5 +1,5 @@
 /* 删除三件套 + 备份恢复 回归测试
-   用法: node .build/test-delete-backup.js 中南大学生工作台.html */
+   用法: node .build/test-delete-backup.js workstation.html */
 const fs = require('fs'), vm = require('vm');
 const html = fs.readFileSync(process.argv[2], 'utf8');
 
