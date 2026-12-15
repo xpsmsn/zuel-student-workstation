@@ -23,7 +23,7 @@
 |---|---|---|---|
 | Windows 10 / 11（64 位） | v2.8.1 | 单文件 HTML + 原生 JS，Tauri 套壳 | [GitHub Releases](https://github.com/xpsmsn/zuel-student-workstation/releases) 安装包 |
 | macOS（Intel / Apple 芯片通用） | v2.8.1 | 同上 | GitHub Releases 的 .dmg |
-| HarmonyOS NEXT | v1.0.2 | ArkTS / ArkUI 原生 | AGC 邀请测试（**.app 包不走 GitHub**，见下文） |
+| HarmonyOS NEXT | v1.0.2 | ArkTS / ArkUI 原生 | **已上架**华为应用市场，搜索「鹿晓南辅导员工作台」 |
 | Android / iOS | 规划中 | 路线定为 **ArkUI-X**，复用现有鸿蒙代码 | 未启动 |
 
 浏览器里也能直接跑：双击 `workstation.html` 即可（推荐 Chrome / Edge），数据格式与桌面版完全一致。
@@ -68,9 +68,12 @@
 **扫码局域网同步**：电脑上打开软件点「手机同步」，手机扫它显示的二维码，数据经局域网直连传到手机。
 口令每次启动随机生成、过期即失效；单向取数，不回写电脑。全程不经任何服务器。
 
-**怎么装**：鸿蒙版走 AppGallery Connect（AGC）**邀请测试**渠道分发，安装包不放在 GitHub。
-想参与测试，请通过仓库 Issue 或作者联系方式报名。隐私政策见
-[docs/release/privacy-policy.html](docs/release/privacy-policy.html)。
+**怎么装**：已在**华为应用市场**正式上架（v1.0.2，2026-12-15 审核通过并发布，首次发布范围为中国大陆）。
+在手机「应用市场」里搜索 **「鹿晓南辅导员工作台」** 即可下载安装，安装包不放在 GitHub。
+
+> 应用市场里的名字带作者个人昵称前缀，与仓库名「ZUEL 辅导员工作台」是**同一个产品**
+> （包名 `com.luxiaonan.counselorworkstation`，功能与本仓库一致）。隐私政策见
+> [docs/release/privacy-policy.html](docs/release/privacy-policy.html)。
 
 ---
 
