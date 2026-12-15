@@ -48,10 +48,17 @@ jobs:
           ARKUIX_SDK_HOME: /Users/runner/arkui-x-ci/Sdk
         run: |
           export PATH="$HOME/arkui-x-ci/Sdk/24/arkui-x/toolchains/bin:$HOME/arkui-x-ci/ohpm-shim/bin:$PATH"
-          ace check || true
+          ace check > ../ace-check-ci.log 2>&1 || true
           python3 scripts/cross_swap.py apply
           trap 'python3 scripts/cross_swap.py restore' EXIT
-          ace build ios --debug --simulator
+          set -o pipefail
+          if ! ace build ios --debug --simulator 2>&1 | tee ../build-ios-ci.log; then
+            # 日志需登录才能看；把末尾关键行写进注解，公开 API 即可读取诊断
+            tail -25 ../build-ios-ci.log | while IFS= read -r line; do
+              printf '::error::%s\n' "${line:0:350}"
+            done
+            exit 1
+          fi
 
       - name: Locate artifacts
         if: always()
@@ -61,11 +68,14 @@ jobs:
           ls -la .arkui-x/ios/build 2>/dev/null || true
 
       - name: Upload artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ios-simulator-app
           path: |
             harmony/.arkui-x/ios/build/**/*.app
             harmony/.arkui-x/ios/build/**/*.ipa
+            build-ios-ci.log
+            ace-check-ci.log
           if-no-files-found: warn
           retention-days: 14

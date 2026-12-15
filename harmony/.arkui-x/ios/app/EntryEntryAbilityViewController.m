@@ -14,8 +14,12 @@
  */
 
 #import "EntryEntryAbilityViewController.h"
+#import "WorkstationBridge.h"
 
 @interface EntryEntryAbilityViewController ()
+
+// 持有桥接插件，避免被释放
+@property (nonatomic, strong) WorkstationBridge *workstationBridge;
 
 @end
 
@@ -32,5 +36,8 @@
     [super viewDidLoad];
     self.edgesForExtendedLayout = UIRectEdgeNone;
     self.extendedLayoutIncludesOpaqueBars = YES;
+    // 注册原生桥接（与 ArkTS 侧 bridge.createBridge('WorkstationBridge') 对应）
+    self.workstationBridge = [[WorkstationBridge alloc] initBridgePlugin:@"WorkstationBridge"
+                                                           bridgeManager:[self getBridgeManager]];
 }
 @end
