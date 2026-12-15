@@ -136,7 +136,10 @@ chmod +x "$ROOT/ohpm-shim/bin/ohpm"
 
 echo "==> 6/7 DevEco 布局替身（sdk-pkg.json + openharmony + 最小 hms）"
 DEVECO="$ROOT/deveco-shim/Contents"
-mkdir -p "$DEVECO/sdk/default" "$DEVECO/tools/hvigor/bin"
+mkdir -p "$DEVECO/sdk/default" "$DEVECO/tools/hvigor/bin" "$DEVECO/MacOS"
+# ace config 校验 DevEco 路径时要求 Contents/MacOS/devecostudio 可执行文件存在
+printf '#!/bin/sh\necho "deveco-shim: 仅用于 CI 构建，不是真正的 DevEco Studio" >&2\nexit 1\n' > "$DEVECO/MacOS/devecostudio"
+chmod +x "$DEVECO/MacOS/devecostudio"
 cp "$SCRIPT_DIR/sdk-pkg.json" "$DEVECO/sdk/default/sdk-pkg.json"
 ln -sfn "$ROOT/ohos-sdk/26" "$DEVECO/sdk/default/openharmony"
 mkdir -p "$DEVECO/sdk/default/hms"
