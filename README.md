@@ -139,6 +139,8 @@ store-assets/               ← 商店图标与素材（上架截图不入库）
 release/                    ← 桌面版打包产物目录（安装包走 GitHub Releases，不入库）
 .build/                     ← 构建 / 测试 / 出包脚本（见 .build/README.md）
 CHANGELOG.md                ← 更新日志
+NOTICE                      ← 二创署名要求（Apache 2.0 第 4 条 (d)，须随衍生作品保留）
+CITATION.cff                ← 学术引用元数据（GitHub 「Cite this repository」）
 QUICKSTART.md               ← 第一次用？3 分钟走完
 DEVELOPING.md               ← 想改成你们学校的版本？看这里（含鸿蒙构建）
 ```
@@ -165,3 +167,30 @@ Android / iOS 路线定为 **ArkUI-X**——复用现有鸿蒙代码生成双端
 ## 📄 License
 
 [Apache License 2.0](LICENSE) —— 你可以自由使用、修改、分发、商用，保留版权与许可证副本即可。
+
+**二创须署名**：基于本项目二次开发并对外发布（app、网页、代码仓库均含），必须保留
+[NOTICE](NOTICE) 文件，并在「关于」页面或随附文档中展示署名声明——这是 Apache 2.0
+第 4 条 (d) 的协议义务，具体文字见 [NOTICE](NOTICE)。
+
+## 📖 如何引用
+
+在论文、报告或研究成果中使用了本项目的代码、系统设计或数据格式，请引用：
+
+> Wu, Zhangfan (吴章凡, GitHub: xpsmsn). *ZUEL 辅导员工作台 (ZUEL Student Workstation)* [Computer software].
+> Version 2.8.1, 2026. https://github.com/xpsmsn/zuel-student-workstation
+
+BibTeX：
+
+```bibtex
+@software{zuel_student_workstation,
+  author  = {Wu, Zhangfan},
+  title   = {{ZUEL 辅导员工作台 (ZUEL Student Workstation)}},
+  version = {2.8.1},
+  year    = {2026},
+  url     = {https://github.com/xpsmsn/zuel-student-workstation},
+  license = {Apache-2.0}
+}
+```
+
+仓库根目录的 [CITATION.cff](CITATION.cff) 支持 GitHub 页面右侧的
+「Cite this repository」一键导出引用。

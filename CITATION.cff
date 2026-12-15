@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software in your research or product, please cite it as below."
+title: "ZUEL 辅导员工作台 (ZUEL Student Workstation)"
+abstract: "A local-first student workstation for university counselors: student profiles, academic warnings, dormitory boards, and a complete scholarship selection workflow. Desktop (Windows/macOS, single-file HTML + Tauri) and HarmonyOS NEXT (ArkTS/ArkUI). All data stays on device."
+authors:
+  - family-names: "Wu"
+    given-names: "Zhangfan"
+    alias: "xpsmsn"
+    website: "https://github.com/xpsmsn"
+version: "2.8.1"
+date-released: "2026-12-14"
+license: Apache-2.0
+repository-code: "https://github.com/xpsmsn/zuel-student-workstation"
+url: "https://github.com/xpsmsn/zuel-student-workstation"
+keywords:
+  - counselor workstation
+  - student management
+  - scholarship selection
+  - local-first
+  - HarmonyOS
+  - Tauri

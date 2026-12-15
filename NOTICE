@@ -1,0 +1,40 @@
+ZUEL 辅导员工作台 (ZUEL Student Workstation)
+Copyright 2026 Wu Zhangfan (吴章凡, GitHub: xpsmsn)
+and ZUEL 辅导员工作台 contributors
+
+This product includes software developed by Wu Zhangfan (吴章凡, GitHub: xpsmsn)
+(https://github.com/xpsmsn/zuel-student-workstation).
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+------------------------------------------------------------------------
+署名要求 / ATTRIBUTION REQUIREMENT
+
+依据 Apache License 2.0 第 4 条 (d)：任何使用、修改或基于本项目二次开发
+并对外发布的作品（包括桌面应用、移动应用、网页应用及衍生代码仓库），
+必须在其发行物中保留本 NOTICE 文件内容，并在以下至少一处显著位置展示
+署名声明：
+
+  1. 应用的「关于 / About」页面或等效的版权信息页面；
+  2. 随作品分发的文档、README 或版权声明文件。
+
+推荐署名文字（可翻译为其他语言，但须保留作者名与项目地址）：
+
+  本产品基于开源项目「ZUEL 辅导员工作台」开发。
+  原作者：吴章凡（Wu Zhangfan，GitHub: xpsmsn）
+  项目地址：https://github.com/xpsmsn/zuel-student-workstation
+  许可协议：Apache License 2.0
+
+  This product is based on the open-source project
+  "ZUEL Student Workstation" by Wu Zhangfan (GitHub: xpsmsn),
+  licensed under the Apache License 2.0.
+  https://github.com/xpsmsn/zuel-student-workstation
+
+学术使用：如在论文、报告或研究成果中使用了本项目的代码、系统设计或
+数据格式，请引用本项目（引用格式见 CITATION.cff 或 README 的
+「如何引用」一节）。
+------------------------------------------------------------------------
