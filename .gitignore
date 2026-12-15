@@ -139,3 +139,7 @@ archive/
 # （signing 签名材料、agconnect-services.json、build、.hvigor、.idea 均已被其忽略）
 # 发布产物 .app 走 AGC 上传，不进仓库：
 harmony/release-out/
+# 安卓轻量壳：构建中间物与产物不入库
+android-webview/build/
+android-webview/*.apk
+android-webview/assets/workstation.html
