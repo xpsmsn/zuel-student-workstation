@@ -16,6 +16,7 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -55,10 +56,12 @@ public class MainActivity extends Activity {
     private static final String SHARE_AUTH = "com.luxiaonan.counselorworkstation.share";
     private static final int REQ_FILE = 1001;
     private static final int REQ_WRITE = 1002;
+    private static final int REQ_CAMERA = 1003;
 
     private WebView web;
     private ValueCallback<Uri[]> pendingCallback;
     private Uri captureUri;
+    private PermissionRequest pendingPerm;
     private long lastBackAt = 0L;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -88,6 +91,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setMediaPlaybackRequiresUserGesture(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         }
@@ -128,6 +132,23 @@ public class MainActivity extends Activity {
                     return false;
                 }
                 return true;
+            }
+
+            /* 扫码同步要用摄像头：WebView 的 getUserMedia 需要在这里放行。 */
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                for (String res : request.getResources()) {
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                        if (hasCameraPermission()) {
+                            request.grant(new String[]{res});
+                        } else {
+                            pendingPerm = request;
+                            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, REQ_CAMERA);
+                        }
+                        return;
+                    }
+                }
+                request.deny();
             }
         });
 
@@ -202,7 +223,9 @@ public class MainActivity extends Activity {
 
     /** 在页面自身脚本执行前注入桥接脚本，保证 __TAURI__ 对首屏可见。 */
     private static String injectBridge(String html) {
-        String tag = "<script src=\"bridge.js\"></script>";
+        String tag = "<script src=\"bridge.js\"></script>"
+                + "<script src=\"vendor-jsqr.js\"></script>"
+                + "<script src=\"sync-scan.js\"></script>";
         int i = indexOfIgnoreCase(html, "<head>");
         if (i >= 0) {
             return html.substring(0, i + 6) + tag + html.substring(i + 6);
@@ -292,6 +315,17 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_CAMERA) {
+            if (pendingPerm != null) {
+                if (resultCode == RESULT_OK) {
+                    pendingPerm.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    pendingPerm.deny();
+                }
+                pendingPerm = null;
+            }
+            return;
+        }
         if (requestCode == REQ_FILE) {
             if (pendingCallback == null) return;
             Uri[] result = null;
@@ -423,6 +457,34 @@ public class MainActivity extends Activity {
         public String platform() {
             return "android";
         }
+
+        /** 同步用：原生侧发 HTTP GET，避开 https 页面访问 http 局域网的混合内容限制。 */
+        @JavascriptInterface
+        public String httpGet(final String url) {
+            if (url == null
+                    || !(url.startsWith("http://") || url.startsWith("https://"))) {
+                return err("只支持 http/https 地址");
+            }
+            java.net.HttpURLConnection c = null;
+            try {
+                java.net.URL u = new java.net.URL(url);
+                c = (java.net.HttpURLConnection) u.openConnection();
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(20000);
+                c.setRequestProperty("Accept", "application/json");
+                int code = c.getResponseCode();
+                java.io.InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                String text = in == null ? "" : readAll(in);
+                if (code < 200 || code >= 300) {
+                    return err("电脑返回 " + code + (text.length() > 0 ? "：" + text : ""));
+                }
+                return ok(text);
+            } catch (Exception e) {
+                return err(e.getMessage() == null ? e.toString() : e.getMessage());
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }
     }
 
     private String saveToDownloads(String fname, String mime, byte[] bytes) {
@@ -467,6 +529,12 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private boolean hasCameraPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        return checkSelfPermission(android.Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED;
     }
 
     private boolean hasWritePermission() {

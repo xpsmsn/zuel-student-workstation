@@ -143,3 +143,4 @@ harmony/release-out/
 android-webview/build/
 android-webview/*.apk
 android-webview/assets/workstation.html
+android-webview/assets/vendor-jsqr.js

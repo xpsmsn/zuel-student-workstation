@@ -39,6 +39,26 @@ build.sh                                免 Gradle 构建（aapt2 + javac + d8 +
 
 外加一条原生方法 `AndroidNative.saveBase64(name, base64, mime)`：`<a download>` 的 blob/data URL 由前端读出交给它落盘（API 29+ 走 MediaStore，旧系统落公共下载目录或应用私有目录）。
 
+## 扫码同步（手机端）
+
+与桌面版配成一对：
+
+1. 电脑上打开工作台 → 顶栏「手机同步」→ 起一个只监听局域网的临时服务并画出二维码（形如 `http://192.168.x.x:51234/s/<口令>`）；
+2. 手机上点顶栏的「扫码同步」图标 → 摄像头对着二维码；
+3. 扫到后原生侧取 `/summary` 与 `/data`，弹窗确认后覆盖手机上的名单与成绩。
+
+实现要点：
+
+| 环节 | 做法 |
+|---|---|
+| 取景 | `getUserMedia`（后置优先），WebView 侧 `onPermissionRequest` 放行 + 运行时申请 CAMERA |
+| 解码 | `assets/vendor-jsqr.js`（jsQR 1.4.0，纯 JS，约 56 KB 压缩后）逐帧解码，约 8 帧/秒 |
+| 取数据 | 走原生 `AndroidNative.httpGet`，绕开 https 页面访问 http 局域网的混合内容限制（清单已开 `usesCleartextTraffic`） |
+| 落地 | 复用页面自身的 `askConfirm` / `attachBatch` / `save`，覆盖后自动重载 |
+| 退路 | 相机不可用时面板里有地址输入框，可直接粘贴电脑上显示的地址 |
+
+前提：电脑端必须是**桌面安装版**（内置「手机同步」入口），且手机与电脑在同一 Wi-Fi。
+
 ## 构建
 
 ```bash
