@@ -284,7 +284,7 @@ html.mb[data-theme="dark"] .mb-chip .x { background: rgba(255, 255, 255, .12); }
 }
 .mb-stat b {
   display: block;
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: .2px;
@@ -1048,10 +1048,12 @@ html.mb .mb-fbtn::after {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-/* 行高从 60 收到 56：一屏多出小半个人，扫名单快很多 */
-html.mb .mb-row { min-height: 56px; padding: 9px 14px; }
-html.mb .mb-av { width: 36px; height: 36px; }
+/* 2.3：行内去掉姓氏方框 —— 每行省出 48px 宽，行高从 56 收到 52，一屏 11 行 */
+html.mb .mb-row { min-height: 52px; padding: 8px 14px; }
 html.mb .mb-name { font-size: 16px; }
+html.mb .mb-meta { margin-top: 2px; }
+/* 缺字段明写出来，别静默省略成一片空白 */
+html.mb .mb-miss { color: var(--m-t4); }
 
 /* ==========================================================================
    学生详情页（2.2）
@@ -1285,3 +1287,27 @@ html.mb .mb-page-body table td:first-child {
   background: var(--m-surface);
 }
 html.mb .mb-page-body table thead th:first-child { background: var(--m-surface-2); }
+/* 数据体检提示条：只在真的缺字段时出现，点开给补法 */
+html.mb .mb-warn {
+  display: flex; align-items: center; gap: 7px;
+  width: calc(100% - var(--m-pad) * 2);
+  margin: 0 var(--m-pad) 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--m-amber-line, #f3d3ae);
+  border-radius: var(--m-r2);
+  background: var(--m-amber-soft, #fdf6ec);
+  color: var(--m-amber, #b54708);
+  font-size: 12px; font-family: inherit; text-align: left;
+}
+html.mb .mb-warn > svg { flex: none; }
+html.mb .mb-warn > span:first-of-type { flex: 1; min-width: 0; }
+html.mb .mb-warn .go { display: inline-flex; align-items: center; gap: 1px; opacity: .9; }
+html.mb .mb-warn:active { opacity: .7; }
+html.mb .mb-kv {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--m-line);
+}
+html.mb .mb-kv > span { color: var(--m-t3); }
+html.mb .mb-kv > b { color: var(--m-t1); font-variant-numeric: tabular-nums; }

@@ -459,10 +459,13 @@
   /* ==========================================================================
      学生 · 名单
      --------------------------------------------------------------------------
-     信息取舍（一屏 8 行起，只留会被读到的）：
+     信息取舍（2.3：去掉姓氏方框，一屏 11 行）：
        行 1：姓名 + 状态标签（挂科 / 关注 / 班委）—— 一眼知道这个人要不要管
        行 2：班级 · 宿舍 —— 查人、下寝室时真正会用的两个坐标
        右侧：加权平均成绩（大）+ 排名（小）—— 绩点不占位，进详情页看
+     为什么去掉方框头像：一个字撑起 36×36，每行白吃 48px 宽，而「姓什么」
+     这一行本来就写着。省下的宽度让「班级 · 宿舍」在 320 宽下也能完整显示。
+     班级为空时不再静默省略 —— 显式写「班级未填」，让数据缺口看得见。
      学号、电话、专业、性别、民族、生源地……全部收进详情页。
      为什么右侧不是绩点：绩点在校内基本卡在 3.0~4.0 之间，一屏看下去全是 4.00，
      等于没信息；而加权平均成绩的小数位能把人拉开，评奖评优也是按它排。
@@ -565,15 +568,24 @@
     var failN = countBy(function (s) {
       try { var g = gradeOf(s); return !!g && gNum(g, '不及格门数') > 0; } catch (e) { return false; }
     });
-    var noremarkN = countBy(function (s) { return !s['备注（保密）']; });
+    var remarkN = countBy(function (s) { return !!s['备注（保密）']; });
 
     /* 搜索时把概览条收起来：一屏就那么高，找人优先 */
+    /* 3 格：总数在顶栏副标题里已经写了，没必要再占一格 */
     if (!searchOpen) h += '<div class="mb-stats">' +
-      statCell('all', all.length, '学生', S.classFilter === 'all' && S.quickView === 'all' && !activeFilterCount()) +
       statCell('focus', focusN, '重点关注', S.quickView === 'focus', focusN > 0) +
       statCell('fail', failN, '有挂科', S.quickView === 'fail', failN > 0) +
-      statCell('noremark', noremarkN, '未写备注', S.quickView === 'noremark') +
+      statCell('hasremark', remarkN, '有备注', S.quickView === 'hasremark') +
       '</div>';
+
+    /* 数据体检：班级是分组的依据，也是「这个人在哪」的唯一线索。
+       缺了就明说缺多少，并给一条能照着做的补法 —— 比让人自己对着一屏宿舍号猜强。 */
+    var missCls = countBy(function (s) { return !str(s['班级']); });
+    if (missCls > 0 && !searchOpen) {
+      h += '<button class="mb-warn" data-act="health">' +
+        ico('info', 15) + '<span>' + missCls + ' 人没填班级</span>' +
+        '<span class="go">怎么补' + ico('chev', 14) + '</span></button>';
+    }
 
     if (!all.length) return h + emptyNoData();
 
@@ -682,11 +694,13 @@
       if (focus) badge = '<span class="mb-badge amber">关注</span>';
     }
 
-    /* 按班级分组时，组标题已经写了班级 —— 行里再写一遍是纯重复，
-       省下的位置正好让「宿舍」完整显示（320 宽也能放下 100栋-116）。 */
-    var parts = noClass ? [dorm] : [cls, dorm];
-    var meta = parts.filter(Boolean).map(esc).join('<em>·</em>');
-    if (!meta) meta = '<span style="color:var(--m-t4)">未填班级与宿舍</span>';
+    /* 班级一直写。原来按班级分组时行里只写宿舍（靠组标题省字数），
+       但组标题一滚就没了，翻到中间根本不知道这个人在哪个班。
+       缺字段就明写「班级未填」—— 静默省略会让人以为是界面丢了数据。 */
+    var parts = [];
+    parts.push(cls ? esc(cls) : '<span class="mb-miss">班级未填</span>');
+    if (dorm) parts.push(esc(dorm));
+    var meta = parts.join('<em>·</em>');
 
     var score = scoreOf(s, g);
     var rank = rankOf(s, g);
@@ -698,7 +712,6 @@
     var selOn = MB.selMode && MB.sel[id];
     return '<div class="mb-row" data-act="student" data-id="' + esc(id) + '">' +
       (MB.selMode ? '<span class="mb-check' + (selOn ? ' on' : '') + '">' + ico('check', 14, 2.6) + '</span>' : '') +
-      '<div class="mb-av ' + tint(nm) + '">' + esc(nm.charAt(0)) + '</div>' +
       '<div class="mb-main"><div class="mb-name"><span>' + esc(nm) + '</span>' + badge + '</div>' +
       '<div class="mb-meta">' + meta + '</div></div>' +
       right + '</div>';
@@ -760,6 +773,30 @@
     searchQ = '';
   };
 
+  A['health'] = function () {
+    var missCls = countBy(function (s) { return !str(s['班级']); });
+    var missDorm = countBy(function (s) { return !str(s['宿舍']); });
+    var missTel = countBy(function (s) { return !str(s['联系电话']); });
+    var total = students().length;
+    openSheet({
+      title: '数据体检',
+      body: '<div class="mb-fg"><div class="mb-fg-t">这批数据里的空字段</div>' +
+        '<div class="mb-kv"><span>缺班级</span><b>' + missCls + ' / ' + total + '</b></div>' +
+        '<div class="mb-kv"><span>缺宿舍</span><b>' + missDorm + ' / ' + total + '</b></div>' +
+        '<div class="mb-kv"><span>缺联系电话</span><b>' + missTel + ' / ' + total + '</b></div>' +
+        '</div>' +
+        '<div class="mb-note" style="margin-top:12px;line-height:1.75">' +
+        '班级不是手机上填的，它来自导入的那张表。缺得多，通常是下面两种原因：<br>' +
+        '① 导出时没勾「班级」这一列；<br>' +
+        '② 表头叫别的名字（如「行政班」「班级名称」），没被识别。<br>' +
+        '在电脑上重新导一份完整的学籍表，再扫码同步一次即可。</div>',
+      footer: '<button class="mb-btn ghost" data-hg="1">看导入指引</button>' +
+        '<button class="mb-btn pri" data-hc="1">知道了</button>'
+    }).addEventListener('click', function (e) {
+      if (e.target.closest('[data-hg]')) { closeSheet(); API.openPage('guide'); return; }
+      if (e.target.closest('[data-hc]')) closeSheet();
+    });
+  };
   A['open-filter'] = function () { openFilterSheet(); };
   A['open-sort'] = function () { openSortSheet(); };
   A['import'] = function () { try { openImport(); } catch (e) { toast('暂时打不开导入'); } };
