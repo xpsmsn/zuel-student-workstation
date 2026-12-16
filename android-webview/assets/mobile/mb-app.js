@@ -81,7 +81,11 @@
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.6"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M3 12h2M19 12h2M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/>',
     moon: '<path d="M20 14.2A8.4 8.4 0 0 1 9.8 4 8.4 8.4 0 1 0 20 14.2Z"/>',
-    eye: '<path d="M2.8 12S6.4 6.8 12 6.8 21.2 12 21.2 12 17.6 17.2 12 17.2 2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="2.6"/>'
+    eye: '<path d="M2.8 12S6.4 6.8 12 6.8 21.2 12 21.2 12 17.6 17.2 12 17.2 2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="2.6"/>',
+    scan: '<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><path d="M4.5 12h3M10.5 12h3M16.5 12h3"/>',
+    bell: '<path d="M18 16.5V11a6 6 0 1 0-12 0v5.5L4.5 18.5h15Z"/><path d="M9.8 21.5h4.4"/>',
+    share: '<path d="M12 15.5V3.5M12 3.5 8 7.5M12 3.5l4 4"/><path d="M5 13.5v5A2 2 0 0 0 7 20.5h10a2 2 0 0 0 2-2v-5"/>',
+    qr: '<rect x="4" y="4" width="6" height="6" rx="1.4"/><rect x="14" y="4" width="6" height="6" rx="1.4"/><rect x="4" y="14" width="6" height="6" rx="1.4"/><path d="M14 14h2.5v2.5H14zM19.5 14v6M14 19.5h2.5"/>'
   };
   function ico(name, size, sw) {
     var p = IC[name] || '';
@@ -218,6 +222,7 @@
     if (ma) $('mbPageBody').appendChild(ma);
     try { fn(); } catch (e) { console.warn('[mb] page', e); }
     fixPageCopy();
+    try { if (window.__MBAnd && window.__MBAnd.decoratePage) window.__MBAnd.decoratePage(); } catch (e) { console.warn(e); }
     host.addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]');
       if (!b) return;
@@ -234,7 +239,15 @@
   var COPY_MAP = [
     ['侧栏', '列表上方'],
     ['顶栏', '顶部'],
-    ['右上角', '屏幕右上角']
+    ['右上角', '屏幕右上角'],
+    /* 手指没有「悬停」，也没有「文件夹」这个概念 */
+    ['鼠标停在', '手指按住'],
+    ['移开继续', '松手继续'],
+    ['打开文件夹', '打开下载目录'],
+    ['「下载」文件夹', '「下载」目录'],
+    ['打开备份文件夹', '打开备份目录'],
+    ['「在文件夹中显示」会在文件资源管理器中定位到该备份文件（macOS 在访达里高亮）',
+     '「打开」用其他应用查看这份备份；「分享」可以直接发给同事']
   ];
   function fixPageCopy() {
     var host = $('mainArea');
@@ -439,7 +452,6 @@
   API.openSearch = function () { searchOpen = true; render(); };
   API.setTab = function (t) { MB.tab = t; render(true); };
   API.openPage = API.openPage;
-
   /* ==========================================================================
      学生 · 名单
      --------------------------------------------------------------------------
@@ -742,7 +754,11 @@
       { icon: 'sort', label: '排序方式', onClick: openSortSheet },
       { icon: 'upload', label: '导入数据', onClick: function () { A['import'](); } },
       { icon: 'download', label: '导出名单', sub: 'Excel', onClick: function () { try { exportStudentsExcel(); } catch (e) { toast('导出失败'); } } },
-      { icon: 'batch', label: '批次管理', onClick: function () { try { openBatchManager(); } catch (e) { toast('暂时打不开'); } } }
+      { icon: 'batch', label: '批次管理', onClick: function () { try { openBatchManager(); } catch (e) { toast('暂时打不开'); } } },
+      { icon: 'scan', label: '扫码同步', sub: '扫电脑上的二维码', onClick: function () { if (window.__MBAnd && window.__MBAnd.open) window.__MBAnd.open('scan'); else { var b = document.getElementById('__scan_top'); if (b) b.click(); } } },
+      { icon: 'shield', label: '备份与恢复', sub: '换手机前先做', onClick: function () { try { openBackupRestore(); } catch (e) { toast('暂时打不开'); } } },
+      { icon: 'grid', label: '系统设置', sub: '提醒 / 权限 / 外观', onClick: function () { API.openPage('settings'); } },
+      { icon: 'info', label: '使用指引', onClick: function () { API.openPage('guide'); } }
     ]);
   };
 
@@ -1013,7 +1029,6 @@
       refreshList();
     });
   }
-
   /* ==========================================================================
      日程
      --------------------------------------------------------------------------
@@ -1354,7 +1369,6 @@
       if (e.target.closest('[data-act="room-close"]')) closeSheet();
     });
   };
-
   /* ==========================================================================
      内容库
      --------------------------------------------------------------------------
@@ -1535,11 +1549,21 @@
       rowIc('shield', '备份历史', (S.backupHistory || []).length + ' 条', 'page:backuphistory') +
       '</div></div>';
 
+    h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">手机</span></div><div class="mb-list">' +
+      rowAnd('scan', '扫码同步', '扫电脑上的二维码，把最新名单取过来') +
+      rowAnd('remind', '每日提醒', S.remindOn ? ('每天 ' + (S.remindTime || '08:00') + ' 提醒') : '关着 · 到点弹通知') +
+      rowAnd('share', '分享导出的文件', window.__lastSaved || '先导出一份名单') +
+      rowAnd('perm', '系统权限', '相机 / 通知 / 电池') +
+      '</div></div>';
+
     h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">外观</span></div>' +
       '<div class="mb-seg">' +
       segBtn('light', 'sun', '明亮', S.theme) +
       segBtn('dark', 'moon', '暗黑', S.theme) +
       segBtn('eye', 'eye', '护眼', S.theme) +
+      '</div>' +
+      '<div class="mb-list" style="margin-top:8px">' +
+      rowAnd('follow', '跟随系统深浅色', S.followSystem ? '已跟随（护眼模式下不生效）' : '当前手动选择') +
       '</div></div>';
 
     h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">工具</span></div><div class="mb-list">' +
@@ -1552,7 +1576,7 @@
       '</div></div>';
 
     h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">关于</span></div><div class="mb-list">' +
-      rowIc('info', '版本', '手机端 v2.0 · 壳 1.3.0', '') +
+      rowIc('info', '版本', '手机端 v2.1 · 壳 2.1.0', '') +
       rowIc('students', '本机数据', n + ' 名学生 / ' + (S.grades || []).length + ' 条成绩', '') +
       '</div></div>';
 
@@ -1560,6 +1584,15 @@
       '所有数据只存在本机，不联网上传<br>换手机前记得先「导出完整备份」</div>';
     return h;
   };
+
+  /* 只给「手机原生化」用的行：动作交给 __MBAnd 处理，不参与页面的 act 分发 */
+  function rowAnd(icon, title, sub) {
+    var map = { scan: 'scan', remind: 'remind-open', share: 'share', perm: 'app-settings', follow: 'follow-system' };
+    return '<div class="mb-link" data-and="' + (map[icon] || icon) + '">' +
+      '<div class="mb-av sm t1" style="background:var(--m-surface-2);color:var(--m-t2)">' + ico(icon, 17) + '</div>' +
+      '<div class="tx"><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
+      '<span class="go">' + ico('chev', 18) + '</span></div>';
+  }
 
   function rowIc(icon, title, sub, action) {
     var attr;
@@ -1602,4 +1635,293 @@
   API.viewDorm = MB.viewDorm;
   API.viewLibrary = MB.viewLibrary;
   API.viewMine = MB.viewMine;
+})();
+/* ============================================================================
+   ZUEL 辅导员工作台 · 手机原生化（2.1）
+   ----------------------------------------------------------------------------
+   桌面端有一批「Windows 才有」的东西：系统托盘、最小化到托盘、开机自启、
+   关闭窗口继续运行。手机上这些概念不存在，也不该假装存在。这里做的是**换一套
+   等价物**，而不是把开关搬过来：
+     · 托盘常驻   → 不需要（切后台系统自动冻结，回来就在原处）
+     · 开机自启   → 不需要（点图标即开；用「每日提醒」保证到点能看到）
+     · 托盘菜单   → 桌面长按快捷方式（扫码同步 / 加待办 / 学生名单）
+     · 右键菜单   → 长按 → 底部弹层
+     · 打开所在目录 → 系统分享面板（微信 / 邮件 / WPS）
+     · 应用内密码 → 系统生物识别 / 锁屏密码
+   本文件只做「桥 + 界面」，业务动作仍然调用页面原有函数。
+   ========================================================================== */
+(function () {
+  'use strict';
+  var MB = window.__MB;
+  if (!MB) return;
+  var N = window.AndroidNative;
+  var API = window.__MBAnd = {};
+  /* 页面自带的弹层（更多菜单 / 筛选）与这里各管各的 DOM，打开前先把它收掉，
+     否则会出现「两个遮罩叠着、点哪都不对」 */
+  var closeBase = (typeof MB.closeSheet === 'function') ? MB.closeSheet : null;
+
+  function has(cmd) { return !!(N && typeof N[cmd] === 'function'); }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function toast(msg) {
+    if (typeof window.__uxToast === 'function') { window.__uxToast(msg); return; }
+    var t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText = 'position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:9999;' +
+      'background:rgba(17,24,39,.92);color:#fff;font-size:13px;padding:10px 14px;border-radius:10px;max-width:80vw';
+    document.body.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2200);
+  }
+  function savePrefs() { try { save(); } catch (e) { console.warn('[and] save', e); } }
+  function callJSON(fn) {
+    try { return JSON.parse(fn() || '{}'); } catch (e) { return { ok: false }; }
+  }
+
+  /* ---------------------------------------------------------------- 弹层 */
+  var sheet = null, mask = null;
+  function closeSheet() {
+    if (sheet && sheet.parentNode) sheet.parentNode.removeChild(sheet);
+    if (mask && mask.parentNode) mask.parentNode.removeChild(mask);
+    sheet = mask = null;
+  }
+  function openSheet(title, html, onMount) {
+    closeSheet();
+    if (closeBase) { try { closeBase(); } catch (e) { console.warn(e); } }
+    mask = document.createElement('div');
+    mask.className = 'mb-mask';
+    mask.addEventListener('click', closeSheet);
+    document.body.appendChild(mask);
+
+    sheet = document.createElement('div');
+    sheet.className = 'mb-sheet';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.innerHTML = '<div class="mb-sheet-h"><div class="mb-sheet-t">' + esc(title) + '</div>' +
+      '<button class="mb-ibtn" data-and="close" aria-label="关闭">' +
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+      'stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>' +
+      '<div class="mb-sheet-b">' + html + '</div>';
+    document.body.appendChild(sheet);
+    if (onMount) { try { onMount(sheet); } catch (e) { console.warn('[and] mount', e); } }
+    MB.closeSheet = closeSheet;
+  }
+  API.closeSheet = closeSheet;
+
+  /* ---------------------------------------------------------------- 每日提醒 */
+  var REMIND_ID = 1;
+  function remindOn() { return !!(S && S.remindOn); }
+  function remindTime() { return (S && S.remindTime) || '08:00'; }
+
+  function openReminder() {
+    var t = remindTime().split(':');
+    var hh = t[0] || '08', mm = t[1] || '00';
+    var html =
+      '<div class="mb-optrow"><div class="tx"><b>每天提醒我</b>' +
+      '<small>到点弹一条通知，点开直接进待办。不常驻后台，也不费电。</small></div>' +
+      '<button class="mb-switch ' + (remindOn() ? 'on' : '') + '" data-and="remind-toggle" role="switch" ' +
+      'aria-checked="' + (remindOn() ? 'true' : 'false') + '"><i></i></button></div>' +
+      '<div class="mb-optrow" style="border-top:1px solid var(--m-line)"><div class="tx"><b>提醒时间</b>' +
+      '<small>手机上不需要「开机自启」——设好时间，到点会自己叫你</small></div>' +
+      '<input id="mbRemindTime" class="mb-input" type="time" value="' + hh + ':' + mm + '" style="width:118px;text-align:center">' +
+      '</div>' +
+      (has('notifGranted') && N.notifGranted() !== '1'
+        ? '<div class="mb-note warn">系统还没给通知权限，提醒发不出来。' +
+          '<button class="mb-btn sm" data-and="notif-perm" style="margin-left:8px">去开启</button></div>'
+        : '') +
+      '<div class="mb-sheet-f"><button class="mb-btn block" data-and="remind-save">保存</button></div>';
+    openSheet('每日提醒', html, function (host) {
+      var inp = host.querySelector('#mbRemindTime');
+      if (inp) inp.addEventListener('change', function () { host.__t = inp.value; });
+    });
+  }
+
+  function saveReminder() {
+    var inp = $('mbRemindTime');
+    var v = (inp && inp.value) || remindTime();
+    if (!/^\d{2}:\d{2}$/.test(v)) v = '08:00';
+    S.remindTime = v;
+    S.remindOn = remindOn();
+    savePrefs();
+    var ok = true;
+    if (has('scheduleReminder')) {
+      var p = v.split(':');
+      var r = callJSON(function () {
+        return N.scheduleReminder(REMIND_ID, Number(p[0]), Number(p[1]), '今天要做的几件事',
+          '打开工作台看看待办和重点关注的学生');
+      });
+      ok = r.ok !== false;
+    }
+    if (remindOn()) {
+      if (has('requestNotifPermission') && N.notifGranted && N.notifGranted() !== '1') N.requestNotifPermission();
+      toast(ok ? '每天 ' + v + ' 提醒你' : '提醒没设上，去系统设置里允许通知');
+    } else {
+      if (has('cancelReminder')) N.cancelReminder(REMIND_ID);
+      toast('已关闭每日提醒');
+    }
+    closeSheet();
+    if (MB.render) MB.render(true);
+  }
+
+  /* ---------------------------------------------------------------- 分享 */
+  function shareLast() {
+    var name = window.__lastSaved || '';
+    if (!name) { toast('先导出一份名单，再分享'); return; }
+    if (!has('shareFile')) { toast('这个版本不支持分享'); return; }
+    var r = callJSON(function () { return N.shareFile(name); });
+    if (r.ok === false) toast(r.e || '分享失败');
+  }
+  API.share = shareLast;
+
+  /* ---------------------------------------------------------------- 扫码同步 */
+  function openScan() {
+    var b = $('__scan_top');
+    if (b) { b.click(); return; }
+    toast('扫码模块没加载，请重装应用');
+  }
+
+  /* ---------------------------------------------------------------- 设置页：把 Windows 那套换掉 */
+  function androidCardHTML() {
+    var t = remindTime();
+    return '<div class="card" style="margin-bottom:16px"><div class="card-body">' +
+      '<div class="opt-t" style="margin-bottom:8px">手机上的常驻</div>' +
+      '<div style="font-size:13px;color:#5a6668;line-height:1.8;margin-bottom:12px">' +
+      '手机不需要常驻，也没有系统托盘：切到后台系统会自动冻结，回来还在原处。' +
+      '想「到点提醒我」，用下面这一项。</div>' +
+      '<div class="opt-row"><div class="opt-l"><div class="opt-t">每日待办提醒</div>' +
+      '<div class="opt-d">每天 ' + esc(t) + ' 弹一条通知，点开直接进待办（不常驻、不耗电）</div></div>' +
+      '<div class="opt-c"><button class="btn" data-and="remind-open">设置时间</button></div></div>' +
+      '<div class="opt-row"><div class="opt-l"><div class="opt-t">桌面快捷方式</div>' +
+      '<div class="opt-d">长按桌面图标，可直接「扫码同步 / 加一条待办 / 打开学生名单」</div></div>' +
+      '<div class="opt-c"><span style="font-size:12px;color:#8d95a5">系统自带</span></div></div>' +
+      '<div class="opt-row"><div class="opt-l"><div class="opt-t">应用锁</div>' +
+      '<div class="opt-d">用手机自带的指纹 / 面容 / 锁屏密码，不用再记一个密码</div></div>' +
+      '<div class="opt-c"><button class="btn" data-and="device-unlock">用系统验证</button></div></div>' +
+      '<div class="opt-row"><div class="opt-l"><div class="opt-t">通知与权限</div>' +
+      '<div class="opt-d">相机（扫码）、通知（提醒）、电池（后台同步）都在系统设置里</div></div>' +
+      '<div class="opt-c"><button class="btn" data-and="app-settings">打开系统设置</button></div></div>' +
+      '</div></div>';
+  }
+
+  var decorated = false;
+  API.decoratePage = function () {
+    var body = $('mbPageBody');
+    if (!body) { decorated = false; return; }
+    var cards = body.querySelectorAll('.card');
+    for (var i = 0; i < cards.length; i++) {
+      if (/常驻与开机启动/.test(cards[i].textContent)) {
+        cards[i].outerHTML = androidCardHTML();
+        decorated = true;
+        break;
+      }
+    }
+    /* 顶栏金句轮换是桌面专属（手机上根本没有金句），整行收掉 */
+    var rows = body.querySelectorAll('.opt-row');
+    for (var j = 0; j < rows.length; j++) {
+      if (/顶部金句自动轮换/.test(rows[j].textContent)) rows[j].style.display = 'none';
+    }
+  };
+
+  /* ---------------------------------------------------------------- 主题跟随系统 */
+  function followOn() { return !!(S && S.followSystem); }
+  function applyTheme() {
+    if (!followOn() || !has('systemTheme')) return;
+    try {
+      var t = N.systemTheme() === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    } catch (e) { console.warn('[and] theme', e); }
+  }
+  API.toggleFollow = function () {
+    S.followSystem = !followOn();
+    savePrefs();
+    if (S.followSystem) applyTheme();
+    else { try { window.setTheme && window.setTheme(S.theme || 'light'); } catch (e) {} }
+    toast(S.followSystem ? '外观跟随系统深浅色' : '外观改回手动');
+    if (MB.render) MB.render(true);
+  };
+  /** 壳层在系统深浅色切换时回调（带上新的值，避免再去问一次）。 */
+  window.__onSystemTheme = function (t) {
+    if (followOn()) {
+      document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+      if (MB.render) MB.render();
+    }
+  };
+
+  /* ---------------------------------------------------------------- 启动动作 */
+  function route(action) {
+    if (action === 'scan') { openScan(); return; }
+    if (action === 'todo') {
+      if (MB.setTab) MB.setTab('schedule');
+      /* 切页签会重绘，等两帧再聚焦，避免刚聚焦就被 innerHTML 换掉 */
+      var tries = 0;
+      (function focusLater() {
+        var i = $('mbTodoInput');
+        if (i) { try { i.focus(); } catch (e) {} return; }
+        if (tries++ < 12) setTimeout(focusLater, 80);
+      })();
+      return;
+    }
+    if (action === 'students' && MB.setTab) MB.setTab('students');
+  }
+
+  API.open = route;
+
+  /* ---------------------------------------------------------------- 事件 */
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-and]') : null;
+    if (!el) return;
+    var a = el.getAttribute('data-and');
+    if (a === 'close') { closeSheet(); return; }
+    if (a === 'scan') { openScan(); return; }
+    if (a === 'remind-open') { openReminder(); return; }
+    if (a === 'remind-toggle') {
+      S.remindOn = !remindOn();
+      el.classList.toggle('on', S.remindOn);
+      el.setAttribute('aria-checked', S.remindOn ? 'true' : 'false');
+      return;
+    }
+    if (a === 'remind-save') { saveReminder(); return; }
+    if (a === 'notif-perm') {
+      if (has('requestNotifPermission')) N.requestNotifPermission();
+      return;
+    }
+    if (a === 'share') { shareLast(); return; }
+    if (a === 'app-settings') {
+      if (has('openAppSettings')) N.openAppSettings();
+      return;
+    }
+    if (a === 'device-unlock') {
+      if (has('unlockDevice')) N.unlockDevice();
+      else toast('这个版本不支持系统验证');
+      return;
+    }
+    if (a === 'follow-system') { API.toggleFollow(); return; }
+  });
+
+  /* 通知权限结果回来 → 重开提醒弹层，让状态变过来 */
+  window.__onNotifPerm = function () {
+    toast('通知权限已更新');
+    closeSheet();
+    openReminder();
+  };
+
+  window.__onDeviceUnlock = function (ok) {
+    if (ok) { toast('验证通过'); return; }
+    toast('这台手机还没设锁屏密码，请先在系统设置里设置');
+  };
+
+  /* 启动：主题 + 桌面快捷方式带来的动作 */
+  function boot() {
+    applyTheme();
+    if (has('takeAction')) {
+      var a = '';
+      try { a = N.takeAction() || ''; } catch (e) { a = ''; }
+      if (a) setTimeout(function () { route(a); }, 900);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else setTimeout(boot, 300);
 })();

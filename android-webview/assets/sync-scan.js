@@ -62,13 +62,13 @@
       'border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;">' +
       '<div id="__scan_hint" style="color:#ccc;font-size:12px;text-align:center;padding:0 18px;line-height:1.7;">' +
       '正在打开相机…</div></div>' +
-      '<div id="__scan_state" style="font-size:12px;color:#016766;text-align:center;margin-top:10px;min-height:18px;">' +
+      '<div id="__scan_state" style="font-size:12px;color:#2F6BFF;text-align:center;margin-top:10px;min-height:18px;">' +
       '把二维码放进画面里</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px;">' +
       '<input id="__scan_url" inputmode="url" placeholder="或手动输入 http://192.168.1.8:51234/s/…" ' +
       'style="flex:1;min-width:0;border:1px solid #d8dcde;border-radius:10px;padding:9px 10px;font-size:12px;">' +
       '<button id="__scan_go" style="flex:none;border:0;border-radius:10px;padding:9px 14px;font-size:13px;' +
-      'background:#016766;color:#fff;">连接</button></div>' +
+      'background:#2F6BFF;color:#fff;">连接</button></div>' +
       '<div id="__scan_actions" style="display:none;gap:8px;margin-top:10px;"></div>' +
       '<div id="__scan_close" style="margin-top:10px;text-align:center;padding:10px;border-radius:10px;' +
       'background:#f2f3f5;font-size:14px;color:#333;">关闭</div>';
@@ -88,7 +88,7 @@
     var el = document.getElementById('__scan_state');
     if (!el) return;
     el.textContent = text;
-    el.style.color = color || '#016766';
+    el.style.color = color || '#2F6BFF';
   }
 
   /* 返回键优先关面板：壳层会先问这个（见 shell-ux.js） */
@@ -151,7 +151,7 @@
       b.type = 'button';
       b.textContent = text;
       b.style.cssText = 'flex:1;min-height:44px;border-radius:10px;font-size:13px;' +
-        (primary ? 'border:0;background:#016766;color:#fff;font-weight:600;'
+        (primary ? 'border:0;background:#2F6BFF;color:#fff;font-weight:600;'
                  : 'border:1px solid #d8dcde;background:#fff;color:#333;');
       b.onclick = fn;
       box.appendChild(b);

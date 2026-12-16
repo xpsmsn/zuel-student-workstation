@@ -4,9 +4,12 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
+import android.app.KeyguardManager;
+import android.app.NotificationManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -63,6 +66,8 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1001;
     private static final int REQ_WRITE = 1002;
     private static final int REQ_CAMERA = 1003;
+    private static final int REQ_NOTIF = 1004;
+    private static final int REQ_LOCK = 1005;
 
     private WebView web;
     private FrameLayout root;
@@ -77,11 +82,14 @@ public class MainActivity extends Activity {
     private Uri captureUri;
     private PermissionRequest pendingPerm;
     private long lastBackAt = 0L;
+    /* 桌面快捷方式 / 通知点进来时带的一个动作名，页面启动后取走 */
+    private String pendingAction = "";
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        pendingAction = actionOf(getIntent());
 
         root = new FrameLayout(this);
         root.setLayoutParams(new FrameLayout.LayoutParams(
@@ -101,7 +109,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
-        s.setTextZoom(100);
+        s.setTextZoom(textZoom());
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
@@ -388,6 +396,10 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (requestCode == REQ_LOCK) {
+            notifyJs("window.__onDeviceUnlock", resultCode == RESULT_OK);
+            return;
+        }
         if (requestCode == REQ_FILE) {
             if (pendingCallback == null) return;
             Uri[] result = null;
@@ -411,6 +423,56 @@ public class MainActivity extends Activity {
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        pendingAction = actionOf(intent);
+    }
+
+    /** 系统字体/深色模式变化：字号跟着系统走，页面重绘由配置变化自动触发。 */
+    @Override
+    public void onConfigurationChanged(Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        if (web == null) return;
+        web.getSettings().setTextZoom(textZoom());
+        /* 系统深浅色切换：页面不重载，把新值推给移动层 */
+        final String t = (cfg.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                ? "dark" : "light";
+        web.post(new Runnable() {
+            @Override
+            public void run() {
+                web.evaluateJavascript(
+                        "(function(){try{window.__onSystemTheme&&window.__onSystemTheme('" + t + "')}catch(e){}})()",
+                        null);
+            }
+        });
+    }
+
+    private int textZoom() {
+        float f = getResources().getConfiguration().fontScale;
+        if (f < 0.85f) f = 0.85f;
+        if (f > 1.6f) f = 1.6f;
+        return Math.round(f * 100f);
+    }
+
+    private static String actionOf(Intent i) {
+        if (i == null) return "";
+        String a = i.getStringExtra("action");
+        return a == null ? "" : a;
+    }
+
+    private static String esc(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private File privateDownloadDir() {
+        File d = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (d == null) d = new File(getFilesDir(), "downloads");
+        if (!d.exists()) d.mkdirs();
+        return d;
     }
 
     // ---------------------------------------------------------------- 返回键
@@ -677,6 +739,115 @@ public class MainActivity extends Activity {
                         toast("已保存到 " + r.optString("path"));
                     } catch (Exception e) {
                         toast("保存失败：" + (e.getMessage() == null ? e.toString() : e.getMessage()));
+                    }
+                }
+            });
+        }
+
+        /* ---------------- 手机原生化（2.1）：通知 / 分享 / 系统主题 / 快捷方式 ---------------- */
+
+        /** 系统当前是深色还是浅色（跟随系统用）。 */
+        @JavascriptInterface
+        public String systemTheme() {
+            int mode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            return mode == Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
+        }
+
+        /** 系统字体缩放（1.0 = 默认）。 */
+        @JavascriptInterface
+        public String fontScale() {
+            return String.valueOf(getResources().getConfiguration().fontScale);
+        }
+
+        /** 取走启动动作（shortcut / 通知），取走即清空。 */
+        @JavascriptInterface
+        public String takeAction() {
+            String a = pendingAction == null ? "" : pendingAction;
+            pendingAction = "";
+            return a;
+        }
+
+        /** 把已保存的导出文件交给系统分享面板（微信 / 邮件 / WPS）。 */
+        @JavascriptInterface
+        public String shareFile(String name) {
+            try {
+                String n = sanitize(name);
+                File pub = new File(downloadDir(), n);
+                File priv = new File(privateDownloadDir(), n);
+                boolean isPub = pub.exists();
+                if (!isPub && !priv.exists()) return "{\"ok\":false,\"e\":\"找不到这个文件\"}";
+                Uri uri = Uri.parse("content://" + SHARE_AUTH + (isPub ? "/pub/" : "/priv/") + Uri.encode(n));
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType(mimeOf(n));
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(send, "发送 " + n);
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(chooser);
+                return "{\"ok\":true}";
+            } catch (Exception e) {
+                return "{\"ok\":false,\"e\":\"" + esc(e.getMessage()) + "\"}";
+            }
+        }
+
+        /** 每日提醒：hour/minute 为本地时间，重复由系统按天触发。 */
+        @JavascriptInterface
+        public String scheduleReminder(int id, int hour, int minute, String title, String text) {
+            try {
+                ReminderReceiver.schedule(MainActivity.this, id <= 0 ? 1 : id, hour, minute, title, text);
+                return "{\"ok\":true}";
+            } catch (Exception e) {
+                return "{\"ok\":false,\"e\":\"" + esc(e.getMessage()) + "\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public void cancelReminder(int id) {
+            ReminderReceiver.cancel(MainActivity.this, id <= 0 ? 1 : id);
+        }
+
+        /** 通知权限（Android 13+ 需要运行时申请）。 */
+        @JavascriptInterface
+        public String notifGranted() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return "1";
+            return checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED ? "1" : "0";
+        }
+
+        @JavascriptInterface
+        public void requestNotifPermission() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                            && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
+                    } else {
+                        notifyJs("window.__onNotifPerm", true);
+                    }
+                }
+            });
+        }
+
+        /** 应用锁：优先用系统生物识别 / 锁屏密码（不引入任何依赖库）。 */
+        @JavascriptInterface
+        public void unlockDevice() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+                        if (km == null || !km.isDeviceSecure()) {
+                            notifyJs("window.__onDeviceUnlock", false);
+                            return;
+                        }
+                        Intent i = km.createConfirmDeviceCredentialIntent("解锁工作台", "验证身份后查看学生数据");
+                        if (i == null) {
+                            notifyJs("window.__onDeviceUnlock", false);
+                            return;
+                        }
+                        startActivityForResult(i, REQ_LOCK);
+                    } catch (Exception e) {
+                        notifyJs("window.__onDeviceUnlock", false);
                     }
                 }
             });

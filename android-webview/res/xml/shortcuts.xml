@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 长按桌面图标弹出的快捷方式：三个最高频的动作，直接落到对应页签。
+     动作名由 MainActivity 读出后交给页面（AndroidNative.takeAction()）。 -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="scan"
+        android:shortcutShortLabel="@string/sc_scan"
+        android:shortcutLongLabel="@string/sc_scan_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.luxiaonan.counselorworkstation.MainActivity"
+            android:targetPackage="com.luxiaonan.counselorworkstation">
+            <extra android:name="action" android:value="scan" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="todo"
+        android:shortcutShortLabel="@string/sc_todo"
+        android:shortcutLongLabel="@string/sc_todo_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.luxiaonan.counselorworkstation.MainActivity"
+            android:targetPackage="com.luxiaonan.counselorworkstation">
+            <extra android:name="action" android:value="todo" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="students"
+        android:shortcutShortLabel="@string/sc_students"
+        android:shortcutLongLabel="@string/sc_students_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.luxiaonan.counselorworkstation.MainActivity"
+            android:targetPackage="com.luxiaonan.counselorworkstation">
+            <extra android:name="action" android:value="students" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 桌面版（Windows / macOS） | 单文件 HTML + 原生 JS，Tauri 套壳 | v2.8.1 | GitHub Releases（安装包附件） |
 | 鸿蒙版（HarmonyOS NEXT） | ArkTS / ArkUI 原生 | v1.0.2 | AGC 邀请测试（.app 包，**不走 GitHub**） |
-| Android | WebView 轻量壳（复用根目录 workstation.html）+ 独立移动界面层 | v2.0.0（1.49 MB，debug 签名，**未真机验证**） | 待定；构建见 `android-webview/README.md` |
+| Android | WebView 轻量壳 + 独立移动界面层 + 手机原生化 | v2.1.0（1.50 MB，debug 签名，**未真机验证**） | 待定；构建见 `android-webview/README.md` |
 | iOS | ArkUI-X（同上） | 工程就绪，待 Mac 出包 | 见 docs/release/ios-build-guide.md |
 
 - 本地仓库根目录：`D:/Develop/Counselorworkstation`（2026-12-15 由用户从「辅导员工作台」手动改名）。

@@ -4,7 +4,7 @@
 
 | 项目 | 数值 |
 |---|---|
-| APK 体积 | 约 **1.49 MB**（对比 ArkUI-X 版 57 MB，减重 **97.4%**） |
+| APK 体积 | 约 **1.50 MB**（对比 ArkUI-X 版 57 MB，减重 **97.4%**） |
 | 原生库 | 无（不含任何 `.so`） |
 | 支持 ABI | 全部（armv7 / arm64 / x86 / x86_64 都能装） |
 | 最低系统 | Android 5.0（API 21），要求系统 WebView ≥ Chrome 80，低版本会弹提示 |
@@ -18,11 +18,13 @@ ArkUI-X 的 iOS/安卓包里唯一的大件是引擎 `libarkui_android.so`：**1
 ## 目录
 
 ```
-AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.0.0/2000000）
+AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.1.0/2001000）
 assets/bridge.js                        注入到页面头部的桥：补出 __TAURI__.core.invoke、接管 <a download>
 assets/shell-ux.js                      壳层交互层：分层返回、导出结果条、忙碌遮罩、数据降级提示
 assets/mobile/mb.css                   移动端设计系统（四档圆角、七档字阶、三套主题，全部挂在 html.mb 下）
-assets/mobile/mb-app.js                 移动端界面层：五个页签、弹层、接管页、五层返回栈
+assets/mobile/mb-app.js                 移动端界面层：五个页签、弹层、接管页、五层返回栈、手机原生化
+res/xml/shortcuts.xml                   长按图标的快捷方式（扫码同步 / 加待办 / 学生名单）
+java/.../ReminderReceiver.java          每日提醒：AlarmManager + 通知，不常驻
 java/.../MainActivity.java              WebView 宿主：https 虚拟域名服务 assets、7 个桥命令、文件选择/拍照、返回键
 java/.../ShareProvider.java             文件出口（content://）：拍照临时文件、公共/私有下载目录里的导出文件
 res/                                    图标与 strings（复用鸿蒙版同一套图标）
@@ -107,4 +109,24 @@ ANDROID_HOME=D:/Android/sdk JAVA_HOME=D:/Develop/jdk-17 bash build.sh
 规范与实现说明见 `D:/Develop/Counselorworkstation/移动端界面设计规范.docx`；自动化回归 47 项断言（`.scratch/.../mb/test.js`）。
 
 已实现：周次完整显示、筛选收进一行、行内只留姓名/班级宿舍/绩点、圆角与字号收口、五层返回、搜索态、多选与全选、房间弹层、三套主题、接管页文案本地化。
-未做：列表分页（C1）、抽屉边缘手势（C2）、系统字体放大适配——需真机与数据规模再定。
+未做：列表分页（C1）、抽屉边缘手势（C2）——需真机与数据规模再定。
+
+## 手机原生化（2.1.0）
+
+桌面端有一批「Windows 才有」的能力（托盘常驻、开机自启、右键菜单、资源管理器定位、鼠标悬停），手机上没有对应物，也不该照搬。2.1.0 把它们逐个翻译成手机上的等价物：
+
+| 桌面概念 | 手机上的做法 |
+|---|---|
+| 最小化到托盘 / 关闭继续运行 | 不需要：切后台自动冻结，回来在原处；状态写 localStorage |
+| 开机自动启动 | 每日提醒（AlarmManager + 通知），点通知直接进待办 |
+| 托盘右键菜单 | 长按桌面图标 → 扫码同步 / 加一条待办 / 学生名单（`res/xml/shortcuts.xml`） |
+| 「在资源管理器中显示」 | 导出结果条的「分享」（ACTION_SEND + ContentProvider），不需要存储权限 |
+| 应用内密码 | 系统生物识别 / 锁屏密码（`unlockDevice()`，无第三方依赖） |
+| 手动深色开关 | 增加「跟随系统深浅色」（`onConfigurationChanged` 推给页面） |
+| 固定字号 | 跟随系统字体缩放（`setTextZoom`，限制 0.85–1.6） |
+
+同时修掉三个「入口够不着」：扫码同步原先挂在被隐藏的桌面顶栏上（现进「更多」与「我的 → 手机」）；设置页残留「最小化到系统托盘 / 开机自动启动」两块（整卡换成「手机上的常驻」）；接管页里的「鼠标停在」「在文件夹中显示（macOS 在访达里高亮）」等桌面措辞（替换表扩到 7 条）。
+
+新增桥命令：`shareFile`、`scheduleReminder`、`cancelReminder`、`notifGranted`、`requestNotifPermission`、`unlockDevice`、`systemTheme`、`takeAction`。
+
+测试：`mb/test.js`（47 断言）、`mb/test-and.js`（40 断言）、`mb/audit.js`（10 个接管页 × 17 个桌面词，0 残留）。改移动层请先跑 `mb/sync.sh` 再 `build.sh`。

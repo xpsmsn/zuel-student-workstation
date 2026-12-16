@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">鹿晓南工作台</string>
+    <string name="sc_scan">扫码同步</string>
+    <string name="sc_scan_long">扫电脑上的二维码，取最新名单</string>
+    <string name="sc_todo">加一条待办</string>
+    <string name="sc_todo_long">记下今天要找的人</string>
+    <string name="sc_students">学生名单</string>
+    <string name="sc_students_long">打开全部学生</string>
 </resources>

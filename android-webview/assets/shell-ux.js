@@ -135,6 +135,8 @@
     var old = $('__ux_result');
     if (old && old.parentNode) old.parentNode.removeChild(old);
 
+    /* 记住这一份，供「我的 → 分享导出的文件」直接发出去 */
+    try { window.__lastSaved = r.name || ''; } catch (e) {}
     var el = document.createElement('div');
     el.id = '__ux_result';
     el.className = 'undo-bar show';
@@ -144,7 +146,7 @@
     el.style.flexWrap = 'wrap';
     el.style.padding = '10px 10px 10px 16px';
 
-    var text = '<span style="flex:1 1 auto;min-width:0;line-height:1.5">' +
+    var text = '<span style="flex:1 1 100%;min-width:0;line-height:1.5">' +
       '<b>已保存</b> · ' + esc(r.name) +
       (r.shared === false
         ? '<br><span style="opacity:.75;font-size:11px">系统没给存储权限，文件放在应用内，可从这里打开</span>'
@@ -153,6 +155,7 @@
 
     el.innerHTML = text +
       '<button class="undo-btn" type="button" data-act="open">打开</button>' +
+      '<button class="undo-btn" type="button" data-act="share">分享</button>' +
       '<button class="undo-btn" type="button" data-act="dir">所在目录</button>' +
       '<span class="undo-close" role="button" aria-label="关闭" data-act="close">×</span>';
 
@@ -169,6 +172,13 @@
         } else {
           say('没有能打开这种文件的应用，可以从「所在目录」找到它');
         }
+      } else if (act === 'share') {
+        var res2 = '{"ok":false}';
+        try { res2 = N.shareFile(r.name) || '{"ok":false}'; } catch (e) { }
+        var okShare = false;
+        try { okShare = JSON.parse(res2).ok === true; } catch (e) { okShare = false; }
+        if (okShare) hideResult();
+        else say('这台手机没有可分享的应用');
       } else if (act === 'dir') {
         try { N.openDownloadsDir(); } catch (e) { }
       } else if (act === 'close') {
