@@ -18,6 +18,8 @@
 
   /* 本层自己的运行状态。sel 用「学号 -> true」的字典，不用 Set，方便直接拼到 DOM 属性上 */
   var MB = { tab: 'students', selMode: false, sel: {}, pushed: null };
+  /* 详情页当前定位：下标优先（学号可能缺/带空格/重复），-1 表示没开 */
+  API._studentIdx = -1;
 
   /* ---------------------------------------------------------------- 小工具 */
   function $(id) { return document.getElementById(id); }
@@ -41,6 +43,17 @@
   }
   function batch() { try { return window.activeBatch(); } catch (e) { return null; } }
   function students() { return (S && S.students) || []; }
+
+  /* 当前这一屏学生的「地址簿」。
+     为什么行定位不用学号：学号会缺（导出时没勾、老数据没录），也会带看不见的
+     空格（Excel 里的全角空格、尾随空格）。学号一缺，data-id 就成了空串，
+     点下去就是「找不到这名学生」—— 人明明在屏幕上，点不动，还以为数据坏了。
+     下标不会缺、不会重复，所以行定位用下标，学号只当兜底。 */
+  var ALL = [];
+  function keyOf(s) {
+    var i = ALL.indexOf(s);
+    return i < 0 ? 'x' + String(s && s['学号'] == null ? '' : s['学号']).trim() : 'i' + i;
+  }
 
   /* 头像底色：按姓名哈希固定取一个，同一个人永远同一色，滚动时不跳色 */
   function tint(name) {
@@ -336,6 +349,8 @@
 
   function render(resetScroll) {
     if (!booted || API.pushed) return;
+    /* 每次重画都刷一次地址簿：行下标永远对得上当前的 students() */
+    try { ALL = students(); } catch (e) { ALL = []; }
     var sc = $('mbScroll');
     var y = resetScroll ? 0 : (sc ? sc.scrollTop : 0);
     if (resetScroll) searchOpen = false;
@@ -581,9 +596,13 @@
     /* 数据体检：班级是分组的依据，也是「这个人在哪」的唯一线索。
        缺了就明说缺多少，并给一条能照着做的补法 —— 比让人自己对着一屏宿舍号猜强。 */
     var missCls = countBy(function (s) { return !str(s['班级']); });
-    if (missCls > 0 && !searchOpen) {
+    var missSid = countBy(function (s) { return !str(s['学号']); });
+    if ((missCls || missSid) && !searchOpen) {
+      var w = [];
+      if (missCls) w.push(missCls + ' 人没填班级');
+      if (missSid) w.push(missSid + ' 人没填学号');
       h += '<button class="mb-warn" data-act="health">' +
-        ico('info', 15) + '<span>' + missCls + ' 人没填班级</span>' +
+        ico('info', 15) + '<span>' + w.join(' · ') + '</span>' +
         '<span class="go">怎么补' + ico('chev', 14) + '</span></button>';
     }
 
@@ -709,8 +728,9 @@
       : '<div class="mb-grade"><b>' + (Math.round(score * 10) / 10).toFixed(1) + '</b>' +
         (rank ? '<i>第 ' + rank + ' 名</i>' : '') + '</div>';
 
-    var selOn = MB.selMode && MB.sel[id];
-    return '<div class="mb-row" data-act="student" data-id="' + esc(id) + '">' +
+    var selOn = MB.selMode && MB.sel[keyOf(s)];
+    return '<div class="mb-row" data-act="student" data-id="' + esc(id) + '"' +
+      ' data-i="' + ALL.indexOf(s) + '">' +
       (MB.selMode ? '<span class="mb-check' + (selOn ? ' on' : '') + '">' + ico('check', 14, 2.6) + '</span>' : '') +
       '<div class="mb-main"><div class="mb-name"><span>' + esc(nm) + '</span>' + badge + '</div>' +
       '<div class="mb-meta">' + meta + '</div></div>' +
@@ -775,21 +795,25 @@
 
   A['health'] = function () {
     var missCls = countBy(function (s) { return !str(s['班级']); });
+    var missSid = countBy(function (s) { return !str(s['学号']); });
     var missDorm = countBy(function (s) { return !str(s['宿舍']); });
     var missTel = countBy(function (s) { return !str(s['联系电话']); });
     var total = students().length;
     openSheet({
       title: '数据体检',
       body: '<div class="mb-fg"><div class="mb-fg-t">这批数据里的空字段</div>' +
+        '<div class="mb-kv"><span>缺学号</span><b>' + missSid + ' / ' + total + '</b></div>' +
         '<div class="mb-kv"><span>缺班级</span><b>' + missCls + ' / ' + total + '</b></div>' +
         '<div class="mb-kv"><span>缺宿舍</span><b>' + missDorm + ' / ' + total + '</b></div>' +
         '<div class="mb-kv"><span>缺联系电话</span><b>' + missTel + ' / ' + total + '</b></div>' +
         '</div>' +
         '<div class="mb-note" style="margin-top:12px;line-height:1.75">' +
-        '班级不是手机上填的，它来自导入的那张表。缺得多，通常是下面两种原因：<br>' +
-        '① 导出时没勾「班级」这一列；<br>' +
-        '② 表头叫别的名字（如「行政班」「班级名称」），没被识别。<br>' +
-        '在电脑上重新导一份完整的学籍表，再扫码同步一次即可。</div>',
+        '这些字段都不是手机上填的，它们来自导入的那张表。缺得多，通常是：<br>' +
+        '① 导出时没勾这一列；<br>' +
+        '② 表头叫法不同（如「行政班」「班级名称」「学生学号」），没被识别；<br>' +
+        '③ 单元格里其实是空格（全角空格最容易看走眼）。<br>' +
+        '在电脑上重新导一份完整的学籍表，再扫码同步一次即可。<br>' +
+        '缺学号不影响点开详情和加待办，但分享、导出时会缺这一项。</div>',
       footer: '<button class="mb-btn ghost" data-hg="1">看导入指引</button>' +
         '<button class="mb-btn pri" data-hc="1">知道了</button>'
     }).addEventListener('click', function (e) {
@@ -804,8 +828,10 @@
 
   A['student'] = function (el) {
     var id = el.getAttribute('data-id');
-    if (MB.selMode) { toggleSel(id); return; }
+    var idx = parseInt(el.getAttribute('data-i'), 10);
+    if (MB.selMode) { toggleSel(idx); return; }
     /* 手机上走自己的一页，不再把桌面的宽弹窗塞进来（那个在 320 宽下会横向溢出） */
+    if (typeof API.openStudentAt === 'function') { API.openStudentAt(idx, id); return; }
     if (typeof API.openStudent === 'function') { API.openStudent(id); return; }
     try { openDetail(id); } catch (e) { toast('打不开这名学生的详情'); }
   };
@@ -838,23 +864,36 @@
     MB.sel = Object.create(null);
     render(true);
   }
-  function toggleSel(id) {
-    if (MB.sel[id]) delete MB.sel[id]; else MB.sel[id] = true;
+  function toggleSel(idx) {
+    var s = (idx >= 0 && idx < ALL.length) ? ALL[idx] : null;
+    if (!s) return;
+    var k = keyOf(s);
+    if (MB.sel[k]) delete MB.sel[k]; else MB.sel[k] = true;
     render();
   }
   A['sel-all'] = function () {
     var list = (function () { try { return viewList(); } catch (e) { return []; } })();
-    var allOn = list.length > 0 && list.every(function (s) { return MB.sel[str(s['学号'])]; });
+    ALL = students();
+    var allOn = list.length > 0 && list.every(function (s) { return MB.sel[keyOf(s)]; });
     MB.sel = Object.create(null);
-    if (!allOn) list.forEach(function (s) { MB.sel[str(s['学号'])] = true; });
+    if (!allOn) list.forEach(function (s) { MB.sel[keyOf(s)] = true; });
     render();
   };
   A['sel-del'] = function () {
-    var ids = Object.keys(MB.sel);
-    if (!ids.length) { toast('先选人'); return; }
+    var keys = Object.keys(MB.sel);
+    if (!keys.length) { toast('先选人'); return; }
+    var arr = students();
     try { selRows.clear(); } catch (e) { console.warn(e); }
-    ids.forEach(function (id) {
-      var s = students().filter(function (x) { return str(x['学号']) === id; })[0];
+    keys.forEach(function (k) {
+      var s = null;
+      if (k.charAt(0) === 'i') {
+        s = arr[parseInt(k.slice(1), 10)] || null;
+      } else {
+        var sid = k.slice(1);
+        s = arr.filter(function (x) {
+          return String(x['学号'] == null ? '' : x['学号']).trim() === sid;
+        })[0] || null;
+      }
       if (s) selRows.add(s);
     });
     try { deleteSelected(); } catch (e) { toast('删除失败'); }
@@ -2120,12 +2159,25 @@
     if (!text) { toast('这一项是空的'); return; }
     try { window.copyPlain(String(text), msg || '已复制'); } catch (e) { toast('复制失败'); }
   }
+  function sidOf(s) { return String(s && s['学号'] == null ? '' : s['学号']).trim(); }
+  /* 学号只当兜底：可能缺、可能带空格、可能重复。
+     两边都 trim 再比，缺学号的（空串）直接跳过 —— 否则空串会匹配到第一个没学号的人。 */
   function findStudent(sid) {
     try {
-      return (API.students ? API.students() : []).filter(function (x) {
-        return String(x['学号']) === String(sid);
-      })[0] || null;
+      var key = sidOf({ '学号': sid });
+      if (!key) return null;
+      var arr = API.students ? API.students() : [];
+      for (var i = 0; i < arr.length; i++) if (sidOf(arr[i]) === key) return arr[i];
+      return null;
     } catch (e) { return null; }
+  }
+  /* 行下标优先；下标不可用时退回学号 */
+  function studentAt(idx, sid) {
+    try {
+      var arr = API.students ? API.students() : [];
+      if (idx >= 0 && idx < arr.length && arr[idx]) return arr[idx];
+    } catch (e) {}
+    return sid ? findStudent(sid) : null;
   }
   function gradeOf(s) { try { return window.gradeOf(s); } catch (e) { return null; } }
   function nameOf(s) { try { return window.studentName(s) || '未填姓名'; } catch (e) { return '未填姓名'; } }
@@ -2251,9 +2303,15 @@
   }
 
   /* ---------------------------------------------------------------- 打开 / 关闭 */
-  function openStudent(sid) {
-    var s = findStudent(sid);
-    if (!s) { toast('找不到这名学生'); return; }
+  function openStudentAt(idx, sid) {
+    var s = studentAt(idx, sid);
+    if (!s) {
+      /* 走到这儿说明这一行对应的学生已经不在了（同步/删除正在同时发生）。
+         与其静默失败，不如把情况说清楚，并让列表重画一次。 */
+      toast('这名学生已经不在名单里了，正在刷新');
+      try { API.render(true); } catch (e) {}
+      return;
+    }
     if (API.pushed) { try { API.pushed.fn; } catch (e) {} }
     close();
     host = document.createElement('div');
@@ -2264,7 +2322,8 @@
       '<button class="mb-ibtn" data-stu="menu" aria-label="更多">' + ico('more', 20) + '</button>' +
       '</div><div class="mb-page-body" id="mbStuBody">' + body(s) + '</div>';
     document.body.appendChild(host);
-    API._studentId = String(sid);
+    API._studentIdx = (typeof idx === 'number' && idx >= 0) ? idx : -1;
+    API._studentId = sidOf(s);
     var b = document.getElementById('mbStuBody');
     if (b) b.scrollTop = 0;
   }
@@ -2272,19 +2331,24 @@
     if (host && host.parentNode) host.parentNode.removeChild(host);
     host = null;
     API._studentId = null;
+    API._studentIdx = -1;
   }
-  MB.openStudent = openStudent;
+  MB.openStudent = function (sid) { openStudentAt(-1, sid); };
+  MB.openStudentAt = openStudentAt;
   MB.closeStudent = close;
+  API.openStudentAt = openStudentAt;
   API.studentBack = function () {
-    if (!API._studentId) return false;
+    /* 用 host 判断「详情页到底开没开」。原来靠 _studentIdx < 0，
+       但没打开过时它是 undefined，undefined < 0 为 false，于是这里会
+       返回 true 把返回键吞掉 —— 搜索结果退不出去，看着像卡死。 */
+    if (!host) return false;
     close();
     return true;
   };
 
   /* ---------------------------------------------------------------- 动作 */
   function act(a, el) {
-    var sid = API._studentId;
-    var s = sid ? findStudent(sid) : null;
+    var s = studentAt(API._studentIdx, API._studentId);
     if (!s) return;
     if (a === 'back') { close(); return; }
     if (a === 'menu') { menu(s); return; }
