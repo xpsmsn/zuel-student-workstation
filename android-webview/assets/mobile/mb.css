@@ -173,6 +173,9 @@ html.mb[data-theme="dark"] .toast { background: #e8ebf0; color: #101828; }
 /* 搜索态：顶栏变成一行输入 */
 .mb-searchbar {
   flex: 1;
+  /* 少了这条，input 的默认宽度（约 20 字符）会顶住 flex 基准，
+     320 宽下把右边的「取消」挤出屏幕 —— 搜索框本身也少一截。 */
+  min-width: 0;
   display: flex; align-items: center; gap: 8px;
   height: 38px;
   padding: 0 10px;
