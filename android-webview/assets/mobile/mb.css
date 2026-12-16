@@ -677,7 +677,11 @@ html.mb[data-theme="dark"] .mb-mask { background: rgba(0, 0, 0, .55); }
   border-radius: var(--m-r3);
   padding: 12px 13px 11px;
   min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .12s ease, border-color .12s ease;
 }
+/* 卡片整块可点，按下去要有反馈 —— 否则用户不知道点它能开床位表 */
+.mb-room:active { background: var(--m-surface-2); border-color: var(--m-line-strong); }
 .mb-room-h { display: flex; align-items: baseline; gap: 6px; }
 .mb-room-n {
   font-size: 15px; font-weight: 650; color: var(--m-t1);
@@ -691,17 +695,28 @@ html.mb[data-theme="dark"] .mb-mask { background: rgba(0, 0, 0, .55); }
 }
 .mb-room-c.free { color: var(--m-green); }
 .mb-room-c.over { color: var(--m-red); }
-.mb-beds { display: flex; gap: 5px; margin-top: 10px; }
+/* 床位 2×2：横排 4 个只能塞下两个字，读起来是「昕蕊」「文杰」，
+   看着像另一门语言；两列一格能放全名，扫一眼就知道这间住谁。 */
+.mb-beds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 9px;
+}
 .mb-bed {
-  flex: 1 1 0; min-width: 0;
-  height: 30px;
+  min-width: 0;
+  height: 32px;
   border-radius: var(--m-r1);
   background: var(--m-surface-2);
   color: var(--m-t2);
-  font-size: 11px;
+  font-size: 12px;
   display: flex; align-items: center; justify-content: center;
-  overflow: hidden; white-space: nowrap;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  -webkit-tap-highlight-color: transparent;
+  padding: 0 2px;
 }
+/* 床位上的人名可点：按下去要有反馈，否则用户不知道这里能点 */
+.mb-bed:not(.empty):active { background: var(--m-acc-soft); color: var(--m-acc-deep); }
 .mb-bed.empty { color: var(--m-t4); background: transparent; border: 1px dashed var(--m-line-strong); }
 .mb-bed.mixed { background: var(--m-red-soft); color: var(--m-red); }
 
@@ -1100,6 +1115,38 @@ html.mb .mb-miss { color: var(--m-t4); }
 .stu-tag.red { background: var(--m-red-soft); color: var(--m-red); }
 .stu-tag.amber { background: var(--m-amber-soft); color: var(--m-amber); }
 .stu-tag.acc { background: var(--m-acc-soft); color: var(--m-acc-deep); }
+
+/* 住宿条：一行说清「住哪儿 + 几人 + 有没有空位」，整条可点 */
+.stu-dorm {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 11px 13px;
+  min-height: 56px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-r3);
+  background: var(--m-surface);
+  font-family: inherit; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.stu-dorm .ic { display: flex; color: var(--m-acc); flex: none; }
+.stu-dorm .tx { flex: 1; min-width: 0; }
+.stu-dorm .tx b {
+  display: block;
+  font-size: 15px; font-weight: 650; color: var(--m-t1);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.stu-dorm .tx i {
+  display: block; margin-top: 2px;
+  font-style: normal; font-size: 12px; color: var(--m-t3);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.stu-dorm .go { display: flex; color: var(--m-t4); flex: none; }
+.stu-dorm:active { background: var(--m-surface-2); }
+.stu-dorm.off .ic { color: var(--m-t4); }
+.stu-dorm.off .tx b { color: var(--m-t3); font-weight: 500; }
 
 /* 四个快捷动作：图标在上、文字在下，热区 64 */
 .stu-quick {

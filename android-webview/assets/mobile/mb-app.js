@@ -199,13 +199,23 @@
       '<button class="mb-ibtn" style="width:28px;height:28px" data-act="search-clear" aria-label="清空">' + ico('close', 16) + '</button></div>' +
       '<button class="mb-cancel" data-act="search-close">取消</button>');
     var inp = $('mbSearchInput');
-    inp.addEventListener('input', function () { onInput(this.value); });
+    inp.addEventListener('input', function () {
+      onInput(this.value);
+      /* 只重画列表体。整页 render() 会把输入框一起重建：中文输入法正在拼的
+         字会被打断，光标也跳到末尾 —— 打「袁」能变成「袁袁」。 */
+      try { renderBody(); } catch (e) { console.warn(e); }
+    });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') this.blur(); });
     setTimeout(function () { try { inp.focus(); } catch (e) { console.warn(e); } }, 60);
     return { input: inp, close: onClose };
   }
 
   /* ---------------------------------------------------------------- 返回栈 */
+  /* 「返回上一处」：跨页跳转（学生 → 宿舍、宿舍弹层 → 学生）时，
+     调用方把「怎么回去」放进来。返回键先按层关（弹层 → 详情 → 搜索 → 接管页 → 多选），
+     层都关完了再回到跳走的那一处，最后才退页签 —— 安卓上「返回」= 回到刚才那，
+     不是「回到第一页」。 */
+  API._restore = null;
   API.back = function () {
     if (sheetEl) { closeSheet(); return true; }
     /* 学生详情是独立一页，压在弹层之下、接管页之上 */
@@ -213,6 +223,12 @@
     if (searchOpen) { searchOpen = false; searchQ = ''; S._search = ''; render(true); return true; }
     if (API.pushed) { popPage(); return true; }
     if (MB.selMode) { MB.selMode = false; MB.sel = Object.create(null); render(true); return true; }
+    if (typeof API._restore === 'function') {
+      var f = API._restore;
+      API._restore = null;
+      try { f(); } catch (e) { console.warn('[mb] restore', e); }
+      return true;
+    }
     if (MB.tab !== 'students') { MB.tab = 'students'; render(true); return true; }
     return false;
   };
@@ -224,6 +240,7 @@
 
   API.pushPage = function (title, fn) {
     if (API.pushed) return;
+    API._restore = null;
     var host = document.createElement('div');
     host.className = 'mb-page';
     host.innerHTML = '<div class="mb-page-bar">' +
@@ -392,7 +409,7 @@
       var tab = e.target.closest('[data-tab]');
       if (tab) {
         var id = tab.getAttribute('data-tab');
-        if (MB.tab !== id) { MB.tab = id; MB.selMode = false; searchOpen = false; searchQ = ''; closeSheet(); render(true); }
+        if (MB.tab !== id) { MB.tab = id; MB.selMode = false; searchOpen = false; searchQ = ''; API._restore = null; closeSheet(); render(true); }
         return;
       }
       var b = e.target.closest('[data-act]');
@@ -496,7 +513,6 @@
       headSearch('搜索姓名 / 学号 / 电话', function (v) {
         searchQ = v;
         S._search = v;                      // 与页面共用搜索词，切视图不丢
-        render();
       });
       setFilter('');
       return;
@@ -1300,13 +1316,27 @@
      卡片只回答两个问题：这间住满没有、都有谁。点开看床位，点人进详情。
      ========================================================================== */
 
+  function toast(msg) {
+    if (typeof window.__uxToast === 'function') { window.__uxToast(msg); return; }
+    try { window.toast && window.toast(msg); } catch (e) {}
+  }
+
   MB.headDorm = function () {
+    /* 查人：宿舍页最常见的用法不是「看这栋楼住谁」，而是「我记得他跟谁住，
+       帮我找一下那间」。搜索框和学生页共用一套状态（searchOpen/searchQ），
+       返回键、取消按钮的行为因此完全一致 —— 不用记两个规矩。 */
+    if (searchOpen) {
+      headSearch('搜姓名 / 学号 / 房间号', function (v) { searchQ = v; });
+      setFilter('');
+      return;
+    }
     var rooms = [], st = null;
     try { rooms = dormView(); st = dormStats(rooms); } catch (e) { console.warn(e); }
     var sub = '';
     if (st) sub = rooms.length + ' 间<em style="font-style:normal;color:var(--m-t4);margin:0 5px">·</em>' +
       st.people + ' 人<em style="font-style:normal;color:var(--m-t4);margin:0 5px">·</em>空 ' + st.free + ' 位';
-    setHead(headBase('宿舍', sub, iconBtn('dorm-more', 'more', '更多')));
+    setHead(headBase('宿舍', sub,
+      iconBtn('open-search', 'search', '搜索') + iconBtn('dorm-more', 'more', '更多')));
     MB.filterLineDorm();
   };
 
@@ -1340,32 +1370,42 @@
   MB.viewDorm = function () {
     var rooms = [], st = null;
     try { rooms = dormView(); st = dormStats(rooms); } catch (e) { console.warn(e); }
+    var q = searchOpen ? str(searchQ).toLowerCase() : '';
+    if (q) return dormSearchHtml(q, rooms);
     if (!rooms.length) {
       return '<div class="mb-empty"><div class="ic">' + ico('dorm', 26) + '</div>' +
         '<h3>这批数据里没有宿舍信息</h3>' +
         '<p>导入的表里带上「宿舍楼 / 房间号 / 床位号」或「住宿地址」列，这里就会自动按房间排好。</p>' +
         '<div class="acts"><button class="mb-btn ghost" data-act="dorm-cap" >每间按 ' + (S.dormCap || 4) + ' 床算</button></div></div>';
     }
-    var h = '<div class="mb-grid2">' + rooms.map(function (r) {
-      var beds = [];
-      var cap = Math.max(r.cap || 4, r.members.length);
-      for (var i = 0; i < cap; i++) {
-        var m = r.members[i];
-        if (m) beds.push('<span class="mb-bed' + (r.gender === 'mixed' ? ' mixed' : '') + '">' + esc(shortName(m)) + '</span>');
-        else beds.push('<span class="mb-bed empty">空</span>');
-      }
-      var cls = r.over > 0 ? ' over' : (r.free > 0 ? ' free' : '');
-      return '<div class="mb-room" data-act="room" data-k="' + esc(r.key) + '">' +
-        '<div class="mb-room-h"><span class="mb-room-n">' + esc(roomName(r)) + '</span>' +
-        '<span class="mb-room-c' + cls + '">' + r.members.length + '/' + cap + '</span></div>' +
-        '<div class="mb-beds">' + beds.join('') + '</div></div>';
-    }).join('') + '</div>';
+    /* 按楼栋分组：80 间房平铺下去就是一条无尽的灰带，翻三屏就不知道自己在哪栋。
+       只有一栋楼时不分组（多一行标题纯属浪费）。 */
+    var buildings = [], bmap = Object.create(null);
+    rooms.forEach(function (r) {
+      var b = r.building || '未填楼栋';
+      if (!bmap[b]) { bmap[b] = []; buildings.push(b); }
+      bmap[b].push(r);
+    });
+    buildings.sort(naturalCompare);
+    var h = '';
+    if (buildings.length > 1) {
+      h = buildings.map(function (b) {
+        return '<div class="mb-sec"><div class="mb-sec-h">' +
+          '<span class="mb-sec-t">' + esc(b) + '</span>' +
+          '<span class="mb-sec-n">' + bmap[b].length + ' 间</span>' +
+          '<span class="mb-sec-a" data-act="dorm-pick" data-b="' + esc(b) + '">只看这栋</span>' +
+          '</div><div class="mb-grid2">' + bmap[b].map(roomCardHtml).join('') + '</div></div>';
+      }).join('');
+    } else {
+      h = '<div class="mb-grid2">' + rooms.map(roomCardHtml).join('') + '</div>';
+    }
 
     if (st && st.unassigned) {
-      h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">还没分宿舍</span>' +
+      h += '<div class="mb-sec" id="mbUnassigned"><div class="mb-sec-h"><span class="mb-sec-t">还没分宿舍</span>' +
         '<span class="mb-sec-n">' + st.unassigned.members.length + ' 人</span></div>' +
         '<div class="mb-list">' + st.unassigned.members.slice(0, 12).map(function (s) {
-          return '<div class="mb-row" data-act="student" data-id="' + esc(str(s['学号'])) + '">' +
+          return '<div class="mb-row" data-act="student" data-id="' + esc(str(s['学号'])) + '"' +
+            ' data-i="' + students().indexOf(s) + '">' +
             '<div class="mb-av sm ' + tint(studentName(s)) + '">' + esc((studentName(s) || '?').charAt(0)) + '</div>' +
             '<div class="mb-main"><div class="mb-name"><span>' + esc(studentName(s)) + '</span></div>' +
             '<div class="mb-meta">' + esc([str(s['班级']), '未分配宿舍'].filter(Boolean).join(' · ')) + '</div></div>' +
@@ -1374,6 +1414,25 @@
     }
     return h;
   };
+
+  function roomCardHtml(r) {
+    var beds = [];
+    var cap = Math.max(r.cap || 4, r.members.length);
+    var all = students();
+    for (var i = 0; i < cap; i++) {
+      var m = r.members[i];
+      /* 床位上的人名可以点：点谁进谁 —— 只有这一处能一眼看到「谁和谁住」，
+         不让点反而要绕回名单里搜名字。 */
+      if (m) beds.push('<span class="mb-bed" data-act="student" data-i="' + all.indexOf(m) + '">' +
+        esc(studentName(m) || '?') + '</span>');
+      else beds.push('<span class="mb-bed empty">空</span>');
+    }
+    var cls = r.over > 0 ? ' over' : (r.free > 0 ? ' free' : '');
+    return '<div class="mb-room" data-act="room" data-k="' + esc(r.key) + '">' +
+      '<div class="mb-room-h"><span class="mb-room-n">' + esc(roomName(r)) + '</span>' +
+      '<span class="mb-room-c' + cls + '">' + r.members.length + '/' + cap + '</span></div>' +
+      '<div class="mb-beds">' + beds.join('') + '</div></div>';
+  }
 
   function shortName(s) {
     var n = studentName(s) || '?';
@@ -1386,6 +1445,12 @@
     return r.key || '未命名';
   }
 
+  A['dorm-pick'] = function (el) {
+    var d = dormState();
+    var b = el.getAttribute('data-b') || '';
+    d.building = (d.building === b) ? 'all' : b;
+    render(true);
+  };
   A['dorm-free'] = function () {
     var d = dormState();
     d.onlyFree = !d.onlyFree;
@@ -1438,29 +1503,40 @@
     });
   };
   A['dorm-more'] = function () {
+    var un = 0;
+    try { un = (dormStats(dormView()).unassigned || { members: [] }).members.length; } catch (e) {}
     openMenu('宿舍', [
       { icon: 'doc', label: '查寝打分表', onClick: function () { API.openPage('dormcheck'); } },
       { icon: 'grid', label: '每间几床', sub: (S.dormCap || 4) + ' 床', onClick: A['dorm-cap'] },
-      { icon: 'students', label: '回到学生名单', onClick: function () { MB.tab = 'students'; render(true); } }
+      /* 「回到学生名单」底部页签已经有了，重复摆一份只是占位置。
+         这里放一个真正会用到、又不好找的：还没分宿舍的人。 */
+      { icon: 'students', label: '还没分宿舍', sub: un ? un + ' 人' : '没有', onClick: function () {
+        var el = document.getElementById('mbUnassigned');
+        if (el) { try { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); } }
+        else toast('所有学生都分好宿舍了');
+      } }
     ]);
   };
-  A['room'] = function (el) {
-    var key = el.getAttribute('data-k');
+  /* 一间房的床位表。宿舍页点卡片、学生详情点「查宿舍」都走这里，
+     只有一份实现 —— 两个入口不会各写一套、各修各的。 */
+  function openRoomSheet(key) {
     var room = null;
     try { room = dormRooms(S.students).filter(function (r) { return r.key === key; })[0]; } catch (e) { console.warn(e); }
-    if (!room) return;
+    if (!room) { toast('这间宿舍已经不在了，可能刚同步过新数据'); return; }
     var cap = Math.max(room.cap || 4, room.members.length);
     var body = '<div class="mb-fg" style="padding-bottom:0"><div class="mb-fwrap" style="flex-direction:column;gap:0">';
     for (var i = 1; i <= cap; i++) {
       var m = room.members.filter(function (x) { return bedNo(x) === i; })[0] || room.members[i - 1];
-      var bedTxt = String(i < 10 ? '0' + i : i) + ' 床';
+      var bedTxt = (i < 10 ? '0' + i : String(i)) + '床';
       if (m) {
-        body += '<div class="mb-act" data-act="student" data-id="' + esc(str(m['学号'])) + '">' +
+        body += '<div class="mb-act" data-act="student" data-id="' + esc(str(m['学号'])) + '"' +
+          ' data-i="' + students().indexOf(m) + '">' +
           '<span class="sub" style="margin-left:0;margin-right:10px;width:44px">' + esc(bedTxt) + '</span>' +
           '<span style="flex:1;min-width:0">' + esc(studentName(m)) + '</span>' +
-          '<span class="sub">' + esc(str(m['班级'])) + '</span></div>';
+          '<span class="sub">' + esc(str(m['班级'])) + '</span>' +
+          '<span class="mb-chev" style="margin-left:6px">' + ico('chev', 16) + '</span></div>';
       } else {
-        body += '<div class="mb-act dim" style="opacity:.6"><span class="sub" style="margin-left:0;margin-right:10px;width:44px">' +
+        body += '<div class="mb-act dim" style="opacity:.55"><span class="sub" style="margin-left:0;margin-right:10px;width:44px">' +
           esc(bedTxt) + '</span><span style="flex:1">空床</span></div>';
       }
     }
@@ -1468,9 +1544,75 @@
     var sh = openSheet({ title: roomName(room), body: body, footer:
       '<button class="mb-btn ghost" data-act="room-close">关闭</button>' });
     sh.addEventListener('click', function (e) {
-      if (e.target.closest('[data-act="room-close"]')) closeSheet();
+      if (e.target.closest('[data-act="room-close"]')) { closeSheet(); return; }
+      /* 点床位上的学生：打开详情（详情层会关掉弹层），返回时再把这间房弹回来。
+         这一层是「看完 A 回来还能接着看 B」的关键，缺了就得每次从头找。 */
+      if (e.target.closest('[data-act="student"]')) {
+        API._restore = function () { openRoomSheet(key); };
+      }
     });
+  }
+  API.openRoomSheet = openRoomSheet;
+
+  A['room'] = function (el) { openRoomSheet(el.getAttribute('data-k')); };
+
+  /* 从别处（学生详情）跳到这间房：先切页签、清掉会挡住它的筛选，
+     等这一帧画完再弹床位表 —— 顺序反了会出现「弹层在、底下却是别的页」。 */
+  API.openRoom = function (key) {
+    key = str(key);
+    if (!key) { toast('这名学生没有登记宿舍'); return; }
+    try { closeSheet(); } catch (e) {}
+    try {
+      var d = dormState();
+      d.gender = 'all'; d.building = 'all'; d.onlyFree = false;
+    } catch (e) { console.warn(e); }
+    searchOpen = false; searchQ = '';
+    MB.selMode = false;
+    MB.tab = 'dorm';
+    render(true);
+    setTimeout(function () {
+      try { openRoomSheet(key); } catch (e) { console.warn(e); }
+    }, 60);
   };
+
+  /* 宿舍页搜索：房间在前（你多半是在找屋子），人在后（找不着屋子才按人找） */
+  function dormSearchHtml(q, rooms) {
+    var hitRooms = rooms.filter(function (r) {
+      return roomName(r).toLowerCase().indexOf(q) >= 0 ||
+        str(r.building).toLowerCase().indexOf(q) >= 0 ||
+        str(r.room).toLowerCase().indexOf(q) >= 0;
+    });
+    var hitPeople = [];
+    try {
+      hitPeople = students().filter(function (s) {
+        var k = [studentName(s), str(s['学号']), str(s['班级']),
+          (function () { try { return dormDisplayName(dormKey(s)); } catch (e) { return ''; } })()]
+          .join(' ').toLowerCase();
+        return k.indexOf(q) >= 0;
+      });
+    } catch (e) { console.warn(e); }
+
+    if (!hitRooms.length && !hitPeople.length) {
+      return '<div class="mb-empty"><div class="ic">' + ico('search', 26) + '</div>' +
+        '<h3>没有找到「' + esc(searchQ) + '」</h3>' +
+        '<p>可以搜姓名、学号，也可以直接搜「100栋」或「116」。</p></div>';
+    }
+    var h = '';
+    if (hitRooms.length) {
+      h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">房间</span>' +
+        '<span class="mb-sec-n">' + hitRooms.length + ' 间</span></div>' +
+        '<div class="mb-grid2">' + hitRooms.map(roomCardHtml).join('') + '</div></div>';
+    }
+    if (hitPeople.length) {
+      h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">学生</span>' +
+        '<span class="mb-sec-n">' + hitPeople.length + ' 人</span></div>' +
+        '<div class="mb-list">' + hitPeople.slice(0, 60).map(function (x) { return rowHtml(x); }).join('') + '</div>' +
+        (hitPeople.length > 60 ? '<div class="mb-note" style="padding:10px 14px;font-size:12px;color:var(--m-t3)">' +
+          '只显示前 60 人，输入更多字缩小范围</div>' : '') +
+        '</div>';
+    }
+    return h;
+  }
   /* ==========================================================================
      内容库
      --------------------------------------------------------------------------
@@ -1482,7 +1624,7 @@
 
   MB.headLibrary = function () {
     if (searchOpen) {
-      headSearch('搜索网站名称 / 网址 / 模板', function (v) { searchQ = v; render(); });
+      headSearch('搜索网站名称 / 网址 / 模板', function (v) { searchQ = v; });
       setFilter('');
       return;
     }
@@ -2267,16 +2409,48 @@
       '<button class="mb-btn block" data-stu="save-remark">保存备注</button></div>';
   }
 
+  /* 住宿：一行说清「住哪儿、几人间、还有没有空位」，点进去就是那间房的床位表。
+     宿舍是辅导员每天要用的坐标（下寝室、找人、查卫生），单独给一条，
+     比塞进「复制宿舍」里合理 —— 复制是低频动作，看一眼才是高频。 */
+  function dormBar(s) {
+    var key = '';
+    try { key = window.dormKey ? (window.dormKey(s) || '') : ''; } catch (e) {}
+    if (!key) {
+      return '<button class="stu-dorm off" data-stu="open-dorm">' +
+        '<span class="ic">' + ico('dorm', 18) + '</span>' +
+        '<span class="tx"><b>还没分宿舍</b><i>导入表里带上「宿舍楼 / 房间号」就会自动排好</i></span>' +
+        '</button>';
+    }
+    var room = null;
+    try {
+      room = (window.dormRooms(API.students()) || []).filter(function (r) { return r.key === key; })[0] || null;
+    } catch (e) {}
+    var n = room ? room.members.length : 0;
+    var cap = room ? Math.max(room.cap || 4, room.members.length) : 0;
+    var free = room ? room.free : 0;
+    var bits = [];
+    if (n) bits.push(n + ' 人住');
+    if (cap) bits.push(cap + ' 床');
+    if (free > 0) bits.push('空 ' + free + ' 位');
+    var label = '';
+    try { label = window.dormDisplayName ? window.dormDisplayName(key) : key; } catch (e) { label = key; }
+    return '<button class="stu-dorm" data-stu="open-dorm" data-k="' + esc(key) + '">' +
+      '<span class="ic">' + ico('dorm', 18) + '</span>' +
+      '<span class="tx"><b>' + esc(label) + '</b><i>' + esc(bits.join(' · ') || '宿舍信息待补全') + '</i></span>' +
+      '<span class="go">' + ico('chev', 16) + '</span></button>';
+  }
+
   function quickBlock(s) {
     var tel = str(s['联系电话']);
+    /* 传原始 key（「100栋-116」），不要 displayName —— 房间是按 key 找的，
+       去掉连字符以后就对不上了。 */
     var dorm = '';
     try { dorm = window.dormKey ? (window.dormKey(s) || '') : ''; } catch (e) {}
-    if (dorm) { try { dorm = window.dormDisplayName ? window.dormDisplayName(dorm) : dorm; } catch (e) {} }
     var items = [
       ['phone', '打电话', tel ? 'tel' : ''],
-      ['copy', '复制学号', str(s['学号'])],
-      ['dorm', '复制宿舍', dorm],
-      ['plus', '加待办', 'todo']
+      ['dorm', '查宿舍', dorm],
+      ['plus', '加待办', 'todo'],
+      ['copy', '复制学号', str(s['学号'])]
     ];
     return '<div class="stu-quick">' + items.map(function (it) {
       var off = !it[2] ? ' off' : '';
@@ -2298,7 +2472,7 @@
       '<div class="stu-av ' + MB.tint(nm) + '">' + esc(nm.charAt(0)) + '</div>' +
       '<div class="stu-id"><h2>' + esc(nm) + '</h2><p>' + (sub || '未填学号与班级') + '</p>' +
       '<div class="stu-tags">' + tagsOf(s, g) + '</div></div></div>' +
-      quickBlock(s) + gradeBlock(s, g) + remarkBlock(s) + fieldsBlock(s) +
+      dormBar(s) + quickBlock(s) + gradeBlock(s, g) + remarkBlock(s) + fieldsBlock(s) +
       '<div class="stu-foot">字段来自导入的学籍表 · 想加减字段去「系统设置 → 字段设置」</div>';
   }
 
@@ -2314,6 +2488,10 @@
     }
     if (API.pushed) { try { API.pushed.fn; } catch (e) {} }
     close();
+    /* 弹层（.mb-sheet z-index 201）盖在全屏页（.mb-page z-index 150）上面。
+       从「某间宿舍」的床位表里点人进来时，如果不关弹层，详情页会被压在
+       下面看不见 —— 点下去像没反应，这是最容易被当成「跳转坏了」的一处。 */
+    try { API.closeSheet(); } catch (e) {}
     host = document.createElement('div');
     host.className = 'mb-page stu-page';
     host.innerHTML = '<div class="mb-page-bar">' +
@@ -2343,6 +2521,11 @@
        返回 true 把返回键吞掉 —— 搜索结果退不出去，看着像卡死。 */
     if (!host) return false;
     close();
+    /* 从某间宿舍的床位表点进来的人，返回要回到那张床位表 —— 否则看完一个人
+       就被扔回一整屏房间卡，还得重新找刚才那间。 */
+    var f = API._restore;
+    API._restore = null;
+    if (typeof f === 'function') { try { f(); } catch (e) { console.warn('[mb] restore', e); } }
     return true;
   };
 
@@ -2350,7 +2533,9 @@
   function act(a, el) {
     var s = studentAt(API._studentIdx, API._studentId);
     if (!s) return;
-    if (a === 'back') { close(); return; }
+    /* 统一走 studentBack：它会顺带兑现「回到上一处」（某间房的床位表 / 某个学生），
+       直接 close() 会把这一层丢掉，返回就从「那间房」掉回「整栋楼」。 */
+    if (a === 'back') { API.studentBack(); return; }
     if (a === 'menu') { menu(s); return; }
     if (a === 'grade-toggle') {
       var box = document.getElementById('mbStuGrades');
@@ -2370,12 +2555,30 @@
       } catch (e) { toast('保存失败'); }
       return;
     }
+    if (a === 'open-dorm') {
+      var dk = el.getAttribute('data-k') || '';
+      if (!dk) { toast('这名学生没有登记宿舍'); return; }
+      /* 记下从谁那儿跳走的：看完宿舍按返回，应该回到这个人，
+         而不是把人扔回两百多人的名单里重新找。 */
+      var me = { idx: API._studentIdx, sid: API._studentId };
+      API._restore = function () { openStudentAt(me.idx, me.sid); };
+      close();
+      try { API.openRoom(dk); } catch (e) { API._restore = null; toast('打不开宿舍'); }
+      return;
+    }
     if (a === 'quick') {
       var k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
       if (k === 'phone') {
         if (!v) { toast('没有登记电话'); return; }
         try { window.location.href = 'tel:' + v; } catch (e) {}
         copy(v, '电话已复制');
+        return;
+      }
+      if (k === 'room') {
+        var me2 = { idx: API._studentIdx, sid: API._studentId };
+        API._restore = function () { openStudentAt(me2.idx, me2.sid); };
+        close();
+        try { API.openRoom(v); } catch (e) { API._restore = null; toast('打不开宿舍'); }
         return;
       }
       if (k === 'todo') {
