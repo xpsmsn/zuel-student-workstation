@@ -266,19 +266,37 @@ public class MainActivity extends Activity {
 
     /** 在页面自身脚本执行前注入桥接脚本，保证 __TAURI__ 对首屏可见。 */
     private static String injectBridge(String html) {
-        String tag = "<script src=\"bridge.js\"></script>"
+        String scripts = "<script src=\"bridge.js\"></script>"
                 + "<script src=\"vendor-jsqr.js\"></script>"
                 + "<script src=\"sync-scan.js\"></script>"
                 + "<script src=\"shell-ux.js\"></script>";
+
+        /* 手机端界面层（mobile/）：与桌面端共用同一份 workstation.html 与同一份数据，
+           只把「外壳 + 五个主页」换成手机的信息架构。
+
+           ⚠️ 注入位置只认「文件末尾」，绝不按 </head> / </body> 查找：
+           这个页面里有大段把 HTML 当字符串拼的脚本（模板、导出表格），
+           里面照样出现 </head>、</body>、</script> 这些字面量。
+           插到它们前面等于插进字符串，还会被字符串里的 </script> 提前截断，
+           整页脚本直接报 "Unexpected end of input"（实测踩过）。
+           追加到末尾最稳：浏览器会把尾部元素补进 body，且一定在页面脚本之后执行。 */
+        String tail = "<link rel=\"stylesheet\" href=\"mobile/mb.css\">"
+                + "<style>html.mb #appPage{display:none!important}</style>"
+                + "<script>document.documentElement.classList.add('mb');"
+                + "setTimeout(function(){if(!window.__MB||!window.__MB.booted)document.documentElement.classList.remove('mb');},7000);</script>"
+                + "<script src=\"mobile/mb-app.js\"></script>";
+
         int i = indexOfIgnoreCase(html, "<head>");
-        if (i >= 0) {
-            return html.substring(0, i + 6) + tag + html.substring(i + 6);
-        }
-        return tag + html;
+        html = (i >= 0) ? html.substring(0, i + 6) + scripts + html.substring(i + 6) : scripts + html;
+        return html + tail;
     }
 
     private static int indexOfIgnoreCase(String s, String sub) {
         return s.toLowerCase(java.util.Locale.ROOT).indexOf(sub);
+    }
+
+    private static int lastIndexOfIgnoreCase(String s, String sub) {
+        return s.toLowerCase(java.util.Locale.ROOT).lastIndexOf(sub);
     }
 
     private static String mimeOf(String name) {

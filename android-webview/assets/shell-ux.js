@@ -103,6 +103,9 @@
 
   window.__androidBack = function () {
     try {
+      /* 移动端界面层自己有一叠状态（弹层 / 搜索 / 二级页 / 多选 / 非首屏 tab），
+         它比页面更清楚「上一步是什么」，所以先问它。 */
+      if (window.__MB && typeof window.__MB.back === 'function' && window.__MB.back() === true) return true;
       if (window.__scanClose && window.__scanClose() === true) return true;   // 扫码面板
       if (busyEl) return true;                                                // 正在导入/同步，先别退
       if (typeof _locked !== 'undefined' && _locked) return true;             // 锁屏：只吞掉，不退出

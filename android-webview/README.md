@@ -4,7 +4,7 @@
 
 | 项目 | 数值 |
 |---|---|
-| APK 体积 | 约 **1.46 MB**（对比 ArkUI-X 版 57 MB，减重 **97.4%**） |
+| APK 体积 | 约 **1.49 MB**（对比 ArkUI-X 版 57 MB，减重 **97.4%**） |
 | 原生库 | 无（不含任何 `.so`） |
 | 支持 ABI | 全部（armv7 / arm64 / x86 / x86_64 都能装） |
 | 最低系统 | Android 5.0（API 21），要求系统 WebView ≥ Chrome 80，低版本会弹提示 |
@@ -18,9 +18,11 @@ ArkUI-X 的 iOS/安卓包里唯一的大件是引擎 `libarkui_android.so`：**1
 ## 目录
 
 ```
-AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，1.2.0/1002000）
+AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.0.0/2000000）
 assets/bridge.js                        注入到页面头部的桥：补出 __TAURI__.core.invoke、接管 <a download>
 assets/shell-ux.js                      壳层交互层：分层返回、导出结果条、忙碌遮罩、数据降级提示
+assets/mobile/mb.css                   移动端设计系统（四档圆角、七档字阶、三套主题，全部挂在 html.mb 下）
+assets/mobile/mb-app.js                 移动端界面层：五个页签、弹层、接管页、五层返回栈
 java/.../MainActivity.java              WebView 宿主：https 虚拟域名服务 assets、7 个桥命令、文件选择/拍照、返回键
 java/.../ShareProvider.java             文件出口（content://）：拍照临时文件、公共/私有下载目录里的导出文件
 res/                                    图标与 strings（复用鸿蒙版同一套图标）
@@ -90,3 +92,19 @@ ANDROID_HOME=D:/Android/sdk JAVA_HOME=D:/Develop/jdk-17 bash build.sh
 
 - 已验证（chromium + stub 原生桥，52 项断言全部通过）：分层返回七层、导出结果条与「打开 / 所在目录」、老机型权限先解释再申请、拒绝后存应用内、相机被拒的三个出口、同步覆盖后可撤销且不整页刷新、导入忙碌态与防重复点击、数据降级提示与恢复入口、360px 顶栏不溢出。
 - 未验证（本机无设备、无模拟器镜像）：真机上的 WebView 渲染、拍照、文件选择、MediaStore 落盘与打开、外链跳转、启动占位与错误页的实际观感。
+
+## 移动端界面层（2.0.0）
+
+桌面页面在窄屏上「缩一缩」不够用，因此安卓壳额外注入一层独立界面，桌面端一行未改：
+
+| 文件 | 作用 |
+|---|---|
+| `assets/mobile/mb.css` | 设计系统：色板 / 字阶 / 圆角 / 间距全部走 `html.mb` 下的变量；浅色、暗黑、护眼三套主题只换变量 |
+| `assets/mobile/mb-app.js` | 五个页签（学生 / 日程 / 宿舍 / 内容库 / 我的）+ 筛选弹层 + 接管页 + `window.__MB.back()` 五层返回栈 |
+
+注入点在 `MainActivity.injectBridge()` 的**文件末尾追加**（不能按 `</head>` / `</body>` 查找——页面里有大量把 HTML 当字符串拼接的脚本，按标签找会截断脚本）。首帧渲染完成后才撤启动页；脚本异常时 7 秒后自动移除 `html.mb`，回落到原窄屏布局。
+
+规范与实现说明见 `D:/Develop/Counselorworkstation/移动端界面设计规范.docx`；自动化回归 47 项断言（`.scratch/.../mb/test.js`）。
+
+已实现：周次完整显示、筛选收进一行、行内只留姓名/班级宿舍/绩点、圆角与字号收口、五层返回、搜索态、多选与全选、房间弹层、三套主题、接管页文案本地化。
+未做：列表分页（C1）、抽屉边缘手势（C2）、系统字体放大适配——需真机与数据规模再定。
