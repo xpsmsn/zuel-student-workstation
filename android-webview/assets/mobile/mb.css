@@ -1014,3 +1014,274 @@ html.mb .mb-fbtn::after {
   content: ''; position: absolute; left: 0; right: 0; top: 50%;
   height: 44px; transform: translateY(-50%);
 }
+
+/* ==========================================================================
+   学生行 · 右侧成绩列（2.2）
+   --------------------------------------------------------------------------
+   一列两行：上面加权平均成绩（可变宽数字，等宽对齐），下面排名。
+   原来这里是「4.00 绩点 + 箭头」—— 绩点四舍五入后几乎全一样，箭头又占 18px，
+   合起来只挤掉姓名和宿舍的位置，等于零信息。箭头去掉，整行的可点性靠 :active 反馈。
+   ========================================================================== */
+.mb-grade {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 46px;
+}
+.mb-grade b {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--m-t1);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .2px;
+}
+.mb-grade b.ph { font-size: 15px; font-weight: 400; color: var(--m-t4); }
+.mb-grade i {
+  margin-top: 2px;
+  font-size: 11px;
+  font-style: normal;
+  line-height: 1.2;
+  color: var(--m-t3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 行高从 60 收到 56：一屏多出小半个人，扫名单快很多 */
+html.mb .mb-row { min-height: 56px; padding: 9px 14px; }
+html.mb .mb-av { width: 36px; height: 36px; }
+html.mb .mb-name { font-size: 16px; }
+
+/* ==========================================================================
+   学生详情页（2.2）
+   ========================================================================== */
+.stu-page .mb-page-body { padding: 0 12px 20px; }
+
+.stu-hero {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 6px 4px 16px;
+}
+.stu-av {
+  flex: none;
+  width: 58px; height: 58px;
+  border-radius: var(--m-r3);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 23px; font-weight: 600;
+  background: var(--m-acc-soft); color: var(--m-acc-deep);
+  overflow: hidden;
+}
+.stu-id { flex: 1; min-width: 0; }
+.stu-id h2 {
+  margin: 0;
+  font-size: 21px; font-weight: 700; line-height: 1.25;
+  color: var(--m-t1);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.stu-id p {
+  margin: 3px 0 0;
+  font-size: 12px; line-height: 1.4; color: var(--m-t3);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.stu-id p em { font-style: normal; color: var(--m-t4); margin: 0 5px; }
+.stu-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.stu-tag {
+  height: 20px; padding: 0 8px;
+  display: inline-flex; align-items: center;
+  border-radius: var(--m-pill);
+  background: var(--m-surface-3);
+  color: var(--m-t2);
+  font-size: 11px; font-weight: 500;
+  white-space: nowrap;
+}
+.stu-tag.red { background: var(--m-red-soft); color: var(--m-red); }
+.stu-tag.amber { background: var(--m-amber-soft); color: var(--m-amber); }
+.stu-tag.acc { background: var(--m-acc-soft); color: var(--m-acc-deep); }
+
+/* 四个快捷动作：图标在上、文字在下，热区 64 */
+.stu-quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--m-line);
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-r3);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.stu-q {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  height: 64px;
+  border: 0;
+  background: var(--m-surface);
+  color: var(--m-t2);
+  font-size: 11px; font-family: inherit;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.stu-q .ic { display: flex; color: var(--m-acc); }
+.stu-q:active { background: var(--m-surface-2); }
+.stu-q.off { color: var(--m-t4); }
+.stu-q.off .ic { color: var(--m-t4); }
+
+.stu-card {
+  background: var(--m-surface);
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-r3);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.stu-card-h {
+  display: flex; align-items: center; gap: 6px;
+  padding: 12px 14px 10px;
+  font-size: 13px; font-weight: 600; color: var(--m-t2);
+}
+.stu-card-h > svg { color: var(--m-t3); flex: none; }
+.stu-card-h i {
+  font-style: normal; font-weight: 400;
+  font-size: 11px; color: var(--m-t4);
+  margin-left: 2px;
+}
+.stu-more {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 2px;
+  height: 28px; padding: 0 4px 0 8px;
+  border: 0; background: transparent;
+  color: var(--m-acc);
+  font-size: 12px; font-family: inherit;
+  border-radius: var(--m-r1);
+}
+.stu-more svg { transition: transform .18s ease; }
+.stu-more.on svg { transform: rotate(90deg); }
+
+/* 三格成绩：主值大、标签小，等宽数字避免跳动 */
+.stu-scores {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 1px;
+  background: var(--m-line);
+  border-top: 1px solid var(--m-line);
+}
+.stu-score {
+  background: var(--m-surface);
+  padding: 14px 8px 13px;
+  text-align: center;
+}
+.stu-score b {
+  display: block;
+  font-size: 24px; font-weight: 700; line-height: 1.05;
+  color: var(--m-t1);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.2px;
+}
+.stu-score.pri b { color: var(--m-acc); font-size: 27px; }
+.stu-score.bad b { color: var(--m-red); }
+.stu-score i {
+  display: block; margin-top: 4px;
+  font-style: normal;
+  font-size: 11px; color: var(--m-t3);
+  white-space: nowrap;
+}
+
+.stu-grades { border-top: 1px solid var(--m-line); padding: 4px 14px 10px; }
+.stu-grades .stu-kv { padding-left: 0; padding-right: 0; }
+.stu-kv {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 9px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--m-line);
+  -webkit-tap-highlight-color: transparent;
+}
+.stu-kv:last-child { border-bottom: 0; }
+.stu-kv > span { flex: none; width: 92px; color: var(--m-t3); font-size: 13px; }
+.stu-kv > b {
+  flex: 1; min-width: 0;
+  font-weight: 500; color: var(--m-t1);
+  text-align: right;
+  word-break: break-all;
+  font-variant-numeric: tabular-nums;
+}
+.stu-kv:active { background: var(--m-surface-2); }
+
+.stu-remark {
+  display: block;
+  width: 100%;
+  min-height: 92px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--m-line-strong);
+  border-radius: var(--m-r2);
+  background: var(--m-surface-2);
+  color: var(--m-t1);
+  font-size: 14px; line-height: 1.6; font-family: inherit;
+  resize: vertical;
+  outline: none;
+}
+.stu-remark:focus { border-color: var(--m-acc); background: var(--m-surface); }
+.stu-card > .stu-remark,
+.stu-card > .mb-btn { width: calc(100% - 28px); margin-left: 14px; margin-right: 14px; }
+.stu-card > .mb-btn { margin-bottom: 14px; }
+
+.stu-empty {
+  padding: 0 14px 16px;
+  font-size: 13px; line-height: 1.65; color: var(--m-t3);
+}
+.stu-foot {
+  padding: 4px 8px 12px;
+  text-align: center;
+  font-size: 11px; line-height: 1.7; color: var(--m-t4);
+}
+html.mb[data-theme="dark"] .stu-card,
+html.mb[data-theme="dark"] .stu-q,
+html.mb[data-theme="dark"] .stu-score { background: var(--m-surface); }
+
+/* ==========================================================================
+   接管页（桌面页搬进手机壳）的兜底修正
+   --------------------------------------------------------------------------
+   这些页面的 HTML 是给 1440 宽写的，手机上常见的三种崩：
+     1. 表格比屏宽 → 整页横向滚动，右边几列点不到
+     2. 按钮文字被挤成竖排（"恢复预置" 拆成三行）
+     3. 页面内又写了一遍 h1，和顶栏标题撞车
+   ========================================================================== */
+html.mb .mb-page-body .card-body,
+html.mb .mb-page-body .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+html.mb .mb-page-body table { white-space: nowrap; }
+html.mb .mb-page-body .btn,
+html.mb .mb-page-body .tb-btn,
+html.mb .mb-page-body .chip,
+html.mb .mb-page-body .tag { white-space: nowrap; }
+html.mb .mb-page-body .page-head h1,
+html.mb .mb-page-body .page-head h2 { display: none; }
+/* 裸 URL 占两行还没有用：只留域名，点开走系统浏览器 */
+html.mb .mb-page-body .url,
+html.mb .mb-page-body .site-url { word-break: break-all; }
+/* 标题图标（装饰层插入）与文字之间留一口气 */
+html.mb .mb-page-body .mb-ct-ico {
+  display: inline-flex; align-items: center;
+  margin-right: 7px;
+  vertical-align: -2px;
+  color: var(--m-t3);
+}
+
+/* 模板 / 导航的折叠行在 390 宽下会把标题挤成 0 宽 —— 让它换行 */
+html.mb .mb-page-body .lib-head,
+html.mb .mb-page-body .nav-item-head { flex-wrap: wrap; row-gap: 8px; }
+/* 两行：分类 + 标题 / 预览 + 三个按钮。三行太散，一行又必然把标题挤成 0 宽 */
+html.mb .mb-page-body .lib-head .li-title { order: 2; flex: 1 1 0; white-space: nowrap; }
+html.mb .mb-page-body .lib-head .lib-preview {
+  order: 3; flex: 1 1 0; min-width: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+html.mb .mb-page-body .lib-head > div[onclick] { order: 4; margin-left: auto; flex: none; }
+html.mb .mb-page-body .lib-head > span:first-child { order: 1; }
+
+/* 宽表格：字号降一档，能少滑一点就少滑一点；首列吸左，横滑时也知道在看哪一行 */
+html.mb .mb-page-body table th,
+html.mb .mb-page-body table td { font-size: 12px; padding: 8px 10px; }
+html.mb .mb-page-body table th:first-child,
+html.mb .mb-page-body table td:first-child {
+  position: sticky; left: 0; z-index: 1;
+  background: var(--m-surface);
+}
+html.mb .mb-page-body table thead th:first-child { background: var(--m-surface-2); }

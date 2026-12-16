@@ -85,6 +85,7 @@
     scan: '<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><path d="M4.5 12h3M10.5 12h3M16.5 12h3"/>',
     bell: '<path d="M18 16.5V11a6 6 0 1 0-12 0v5.5L4.5 18.5h15Z"/><path d="M9.8 21.5h4.4"/>',
     share: '<path d="M12 15.5V3.5M12 3.5 8 7.5M12 3.5l4 4"/><path d="M5 13.5v5A2 2 0 0 0 7 20.5h10a2 2 0 0 0 2-2v-5"/>',
+    star: '<path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4 7.2 18.9l.9-5.4L4.2 9.7l5.4-.8Z"/>',
     qr: '<rect x="4" y="4" width="6" height="6" rx="1.4"/><rect x="14" y="4" width="6" height="6" rx="1.4"/><rect x="4" y="14" width="6" height="6" rx="1.4"/><path d="M14 14h2.5v2.5H14zM19.5 14v6M14 19.5h2.5"/>'
   };
   function ico(name, size, sw) {
@@ -194,6 +195,8 @@
   /* ---------------------------------------------------------------- 返回栈 */
   API.back = function () {
     if (sheetEl) { closeSheet(); return true; }
+    /* 学生详情是独立一页，压在弹层之下、接管页之上 */
+    if (typeof API.studentBack === 'function' && API.studentBack()) return true;
     if (searchOpen) { searchOpen = false; searchQ = ''; S._search = ''; render(true); return true; }
     if (API.pushed) { popPage(); return true; }
     if (MB.selMode) { MB.selMode = false; MB.sel = Object.create(null); render(true); return true; }
@@ -430,6 +433,7 @@
   else waitPage();
 
   /* 与壳层共享的几个小接口 */
+  API.students = function () { return students(); };
   API.render = render;
   API.esc = esc;
   API.ico = ico;
@@ -455,11 +459,13 @@
   /* ==========================================================================
      学生 · 名单
      --------------------------------------------------------------------------
-     信息取舍（手机一屏 6~7 行，宁可少写）：
-       行 1：姓名 + 状态标签（挂科 / 关注）—— 一眼知道这个人要不要管
-       行 2：班级 · 宿舍 · 电话 —— 查人时真正会读的三件事
-       右侧：绩点（有成绩才显示），没有就给箭头
-     学号、专业、性别、民族、生源地……全部收进详情页，列表里不占位置。
+     信息取舍（一屏 8 行起，只留会被读到的）：
+       行 1：姓名 + 状态标签（挂科 / 关注 / 班委）—— 一眼知道这个人要不要管
+       行 2：班级 · 宿舍 —— 查人、下寝室时真正会用的两个坐标
+       右侧：加权平均成绩（大）+ 排名（小）—— 绩点不占位，进详情页看
+     学号、电话、专业、性别、民族、生源地……全部收进详情页。
+     为什么右侧不是绩点：绩点在校内基本卡在 3.0~4.0 之间，一屏看下去全是 4.00，
+     等于没信息；而加权平均成绩的小数位能把人拉开，评奖评优也是按它排。
      ========================================================================== */
 
   var EMPTY = Object.create(null);
@@ -636,13 +642,32 @@
   }
 
   /* ---------- 一行学生 ---------- */
+  /* 右侧只放「加权平均成绩 + 排名」。绩点在看板上才有意义（它就是 3.0~4.0 的
+     粗刻度），一屏几百行全是 4.00 只会把真正要看的成绩挤掉。 */
+  function scoreOf(s, g) {
+    if (!g) return NaN;
+    var v = g['加权平均成绩'];
+    if (v === '' || v == null) v = g['平均分'];
+    var n = Number(v);
+    return isNaN(n) ? NaN : n;
+  }
+  function rankOf(s, g) {
+    var cands = [g && g['排名'], s['专业排名'], s['年级排名']];
+    for (var i = 0; i < cands.length; i++) {
+      var n = Number(cands[i]);
+      if (cands[i] !== '' && cands[i] != null && !isNaN(n) && n > 0) return n;
+    }
+    return 0;
+  }
+  API.scoreOf = scoreOf;
+  API.rankOf = rankOf;
+
   function rowHtml(s, noClass) {
     var id = str(s['学号']);
     var nm = (function () { try { return studentName(s) || '未填姓名'; } catch (e) { return '未填姓名'; } })();
     var cls = str(s['班级']);
     var dorm = '';
     try { dorm = dormKey(s) || ''; } catch (e) { console.warn(e); }
-    var tel = str(s['联系电话']);
     var g = null;
     try { g = gradeOf(s); } catch (e) { console.warn(e); }
 
@@ -657,19 +682,18 @@
       if (focus) badge = '<span class="mb-badge amber">关注</span>';
     }
 
-    /* 电话不进列表：11 位手机号会把班级、宿舍挤成省略号，而这三件事里
-       最不该被截断的是「哪个班、住哪」。电话在详情页、长按菜单里都能拿到。 */
     /* 按班级分组时，组标题已经写了班级 —— 行里再写一遍是纯重复，
        省下的位置正好让「宿舍」完整显示（320 宽也能放下 100栋-116）。 */
     var parts = noClass ? [dorm] : [cls, dorm];
     var meta = parts.filter(Boolean).map(esc).join('<em>·</em>');
-    if (!meta) meta = '<span style="color:var(--m-t4)">未填班级与联系方式</span>';
+    if (!meta) meta = '<span style="color:var(--m-t4)">未填班级与宿舍</span>';
 
-    var gpa = '';
-    try {
-      var raw = g ? Number(g['平均学分绩点']) : NaN;
-      if (!isNaN(raw)) gpa = '<span class="mb-num">' + raw.toFixed(2) + '<small>绩点</small></span>';
-    } catch (e) { console.warn(e); }
+    var score = scoreOf(s, g);
+    var rank = rankOf(s, g);
+    var right = isNaN(score)
+      ? '<div class="mb-grade"><b class="ph">—</b></div>'
+      : '<div class="mb-grade"><b>' + (Math.round(score * 10) / 10).toFixed(1) + '</b>' +
+        (rank ? '<i>第 ' + rank + ' 名</i>' : '') + '</div>';
 
     var selOn = MB.selMode && MB.sel[id];
     return '<div class="mb-row" data-act="student" data-id="' + esc(id) + '">' +
@@ -677,7 +701,7 @@
       '<div class="mb-av ' + tint(nm) + '">' + esc(nm.charAt(0)) + '</div>' +
       '<div class="mb-main"><div class="mb-name"><span>' + esc(nm) + '</span>' + badge + '</div>' +
       '<div class="mb-meta">' + meta + '</div></div>' +
-      '<div class="mb-right">' + gpa + '<span class="mb-chev">' + ico('chev', 18) + '</span></div></div>';
+      right + '</div>';
   }
 
   function emptyNoData() {
@@ -744,6 +768,8 @@
   A['student'] = function (el) {
     var id = el.getAttribute('data-id');
     if (MB.selMode) { toggleSel(id); return; }
+    /* 手机上走自己的一页，不再把桌面的宽弹窗塞进来（那个在 320 宽下会横向溢出） */
+    if (typeof API.openStudent === 'function') { API.openStudent(id); return; }
     try { openDetail(id); } catch (e) { toast('打不开这名学生的详情'); }
   };
 
@@ -1806,15 +1832,116 @@
       '</div></div>';
   }
 
+  /* 接管页的区块小标题（桌面用 .opt-t / .card-title）不少是纯文字，
+     一屏看下去全是字，没有落点。按文案给一个图标，找不到就不加 ——
+     宁可没有，也不要配错一个意思相反的图标。 */
+  var SEC_ICON = [
+    [/常驻|提醒|通知|闹钟/, 'bell'],
+    [/外观|主题|深色|浅色|配色/, 'sun'],
+    [/数据|导入|导出|名单|批次/, 'upload'],
+    [/备份|恢复|固化/, 'shield'],
+    [/历史|记录|日志/, 'doc'],
+    [/模板|文书|文案/, 'doc'],
+    [/导航|网站|链接|入口/, 'link'],
+    [/成绩|绩点|统计|总览|看板|图表|构成|分布|排行|Top/i, 'chart'],
+    [/安排|当天|时段|时间表/, 'calendar'],
+    [/快捷方式|桌面|图标/, 'grid'],
+    [/字段|筛选|显示/, 'filter'],
+    [/权限|隐私|安全|锁|密码|验证/, 'lock'],
+    [/账号|个人|资料|姓名|头像/, 'me'],
+    [/学生|班级|关注/, 'students'],
+    [/宿舍|住宿|房间|床位/, 'dorm'],
+    [/日程|周|课表|校历/, 'calendar'],
+    [/AI|助理|答疑|机器人/, 'spark'],
+    [/关于|版本|说明|指引/, 'info']
+  ];
+  var EMOJI = /^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u2190-\u21FF]/u;
+  function guessIcon(text) {
+    var t = String(text || '').replace(/\s+/g, '');
+    if (!t) return '';
+    /* 桌面用 emoji 当图标（🎨 外观）：和这里的一套线描 SVG 混在一起很跳，
+       统一换成同风格的线描。emoji 只是前缀，去掉不影响阅读。 */
+    t = t.replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\uFE0F]+/u, '');
+    if (!t) return 'grid';
+    for (var i = 0; i < SEC_ICON.length; i++) {
+      if (SEC_ICON[i][0].test(t)) return SEC_ICON[i][1];
+    }
+    return '';
+  }
+  function dressTitles(body) {
+    var nodes = body.querySelectorAll('.opt-t, .card-title, .mb-sec-t');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.querySelector('svg, img')) continue;
+      if (el.offsetParent === null && !el.getClientRects().length) continue;   // 已隐藏的行不装饰
+      var t = (el.textContent || '').trim();
+      if (!t || t.length > 14) continue;
+      var ic = guessIcon(t);
+      if (!ic) continue;
+      /* 有 emoji 就把 emoji 摘掉，别让两种图标并排 */
+      var first = el.firstChild;
+      if (first && first.nodeType === 3 && EMOJI.test(first.nodeValue)) {
+        first.nodeValue = first.nodeValue.replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\uFE0F]+/u, '').replace(/^\s+/, '');
+      }
+      var span = document.createElement('span');
+      span.className = 'mb-ct-ico';
+      span.innerHTML = (MB.ico ? MB.ico(ic, 15) : '');
+      el.insertBefore(span, el.firstChild);
+    }
+  }
+  /* 页面里的 h1 和顶栏标题是同一句话，手机上两遍重复 */
+  function dropDupTitle(body) {
+    var bar = document.querySelector('.mb-page-t');
+    var want = bar ? (bar.textContent || '').trim() : '';
+    if (!want) return;
+    var hs = body.querySelectorAll('h1, h2, .page-title, .award-title, .page-h1');
+    for (var i = 0; i < hs.length; i++) {
+      if ((hs[i].textContent || '').trim() === want) hs[i].style.display = 'none';
+    }
+  }
+  /* 模板 / 导航的预览行常常只是标题的简称（「学生请假准假条」→「请假条」），
+     手机上两行一模一样只是浪费高度 —— 内容相同或互相包含就收掉 */
+  function dropDupPreview(body) {
+    var items = body.querySelectorAll('.lib-head');
+    for (var i = 0; i < items.length; i++) {
+      var t = items[i].querySelector('.li-title');
+      var pv = items[i].querySelector('.lib-preview');
+      if (!t || !pv) continue;
+      var a = (t.textContent || '').replace(/\s+/g, '');
+      var b = (pv.textContent || '').replace(/\s+/g, '');
+      if (b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) pv.style.display = 'none';
+    }
+  }
+
+  /* 裸 URL 在 320 宽下要折两行，还看不清末尾 —— 只留域名，点一下复制全文 */
+  function trimUrls(body) {
+    var els = body.querySelectorAll('.site-url, .url, .link-url, .nc-url, code');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      var raw = (el.textContent || '').trim();
+      if (!/^https?:\/\//.test(raw) || el.getAttribute('data-full')) continue;
+      var m = raw.match(/^https?:\/\/([^\/]+)/);
+      if (!m) continue;
+      el.setAttribute('data-full', raw);
+      el.setAttribute('title', raw);
+      el.textContent = m[1] + '…';
+    }
+  }
+
   var decorated = false;
   API.decoratePage = function () {
     var body = $('mbPageBody');
     if (!body) { decorated = false; return; }
+    try { dressTitles(body); } catch (e) { console.warn('[and] titles', e); }
+    try { dropDupTitle(body); } catch (e) { console.warn('[and] title', e); }
+    try { dropDupPreview(body); } catch (e) { console.warn('[and] preview', e); }
+    try { trimUrls(body); } catch (e) { console.warn('[and] url', e); }
     var cards = body.querySelectorAll('.card');
     for (var i = 0; i < cards.length; i++) {
       if (/常驻与开机启动/.test(cards[i].textContent)) {
         cards[i].outerHTML = androidCardHTML();
         decorated = true;
+        try { dressTitles(body); } catch (e) { console.warn('[and] titles2', e); }
         break;
       }
     }
@@ -1924,4 +2051,279 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else setTimeout(boot, 300);
+})();
+/* ============================================================================
+   ZUEL 辅导员工作台 · 学生详情（手机原生页）
+   ----------------------------------------------------------------------------
+   2.0 的时候点一行学生，调的是桌面那个「宽弹窗」：三栏 info-grid + 一排小按钮，
+   在 320~390 宽下横向溢出、字段挤成一团，等于打不开。这里重写成独立一页：
+     · 顶栏：返回 + 「学生详情」+ 更多（编辑 / 加待办 / 分享）
+     · 谁：大头像 + 姓名 + 学号 / 班级 / 专业 + 状态标签
+     · 怎么联系：电话 / 复制学号 / 复制宿舍 / 加待办，四个大按钮
+     · 学得怎么样：加权平均成绩（主）、排名、不及格门数；绩点折叠进「全部成绩」
+     · 要记什么：辅导员备注（可直接改、直接存）
+     · 其他字段：按 FIELD_GROUPS 分组，一行一个「标签 / 值」，长按复制
+   数据仍然读页面那一份（students()/gradeOf()），本文件不持有任何副本。
+   ========================================================================== */
+(function () {
+  'use strict';
+  var MB = window.__MB;
+  if (!MB) return;
+  var API = MB;
+  var host = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function ico(n, s, w) { return MB.ico(n, s, w); }
+  function toast(m) { if (typeof window.__uxToast === 'function') window.__uxToast(m); }
+  function copy(text, msg) {
+    if (!text) { toast('这一项是空的'); return; }
+    try { window.copyPlain(String(text), msg || '已复制'); } catch (e) { toast('复制失败'); }
+  }
+  function findStudent(sid) {
+    try {
+      return (API.students ? API.students() : []).filter(function (x) {
+        return String(x['学号']) === String(sid);
+      })[0] || null;
+    } catch (e) { return null; }
+  }
+  function gradeOf(s) { try { return window.gradeOf(s); } catch (e) { return null; } }
+  function nameOf(s) { try { return window.studentName(s) || '未填姓名'; } catch (e) { return '未填姓名'; } }
+  function str(v) { return v == null ? '' : String(v).trim(); }
+
+  /* 状态标签：只放「要不要管」的结论，不堆原始值 */
+  function tagsOf(s, g) {
+    var out = [];
+    var fail = 0;
+    try { fail = g ? (window.gNum(g, '不及格门数') || 0) : 0; } catch (e) {}
+    if (fail > 0) out.push(['red', '挂 ' + fail + ' 门']);
+    try { if (window.hasFocus && window.hasFocus(s)) out.push(['amber', '重点关注']); } catch (e) {}
+    if (str(s['班委'])) out.push(['acc', str(s['班委'])]);
+    if (str(s['挂科情况'])) out.push(['red', '有挂科记录']);
+    if (str(s['转专业报名'])) out.push(['', '转专业报名']);
+    return out.map(function (t) {
+      return '<span class="stu-tag ' + t[0] + '">' + esc(t[1]) + '</span>';
+    }).join('');
+  }
+
+  /* 成绩：主看加权平均，绩点收进「全部成绩」 */
+  function gradeBlock(s, g) {
+    if (!g) {
+      return '<div class="stu-card"><div class="stu-card-h">' + ico('chart', 15) + '学业成绩</div>' +
+        '<div class="stu-empty">这一批还没有导入成绩。导入后这里会出现加权平均成绩与排名。</div></div>';
+    }
+    var score = MB.scoreOf ? MB.scoreOf(s, g) : NaN;
+    var rank = MB.rankOf ? MB.rankOf(s, g) : 0;
+    var fail = 0;
+    try { fail = window.gNum(g, '不及格门数') || 0; } catch (e) {}
+    var cells = [
+      [isNaN(score) ? '—' : (Math.round(score * 10) / 10).toFixed(1), '加权平均成绩', isNaN(score) ? '' : 'pri'],
+      [rank ? String(rank) : '—', '排名', ''],
+      [fail ? String(fail) : '0', '不及格门数', fail ? 'bad' : '']
+    ];
+    /* 上面三格已经写了的，折叠区里不再重复一遍 */
+    var DUP = { '加权平均成绩': 1, '排名': 1, '不及格门数': 1, '平均分': 1 };
+    var all = (GRADE_FIELDS || []).map(function (k) {
+      if (DUP[k]) return '';
+      var v = g[k];
+      if (v === '' || v == null) return '';
+      var t = (typeof v === 'number') ? (Math.round(v * 100) / 100) : v;
+      return '<div class="stu-kv"><span>' + esc(k) + '</span><b>' + esc(t) + '</b></div>';
+    }).join('');
+
+    return '<div class="stu-card"><div class="stu-card-h">' + ico('chart', 15) + '学业成绩' +
+      '<button class="stu-more" data-stu="grade-toggle">全部成绩' + ico('chev', 14) + '</button></div>' +
+      '<div class="stu-scores">' + cells.map(function (c) {
+        return '<div class="stu-score ' + c[2] + '"><b>' + esc(c[0]) + '</b><i>' + esc(c[1]) + '</i></div>';
+      }).join('') + '</div>' +
+      (all ? '<div class="stu-grades" id="mbStuGrades" hidden>' + all + '</div>' : '') +
+      '</div>';
+  }
+
+  /* 字段分组：名、联系方式、住宿在最前面已经露过脸的，不再重复 */
+  var SKIP = { '姓名': 1, '班级': 1, '专业': 1, '宿舍': 1, '联系电话': 1, '备注（保密）': 1 };
+  var GROUP_ICON = {
+    '基本信息': 'students', '联系方式': 'phone', '住宿': 'dorm',
+    '学籍与培养': 'doc', '家庭与户籍': 'me', '在校表现': 'chart',
+    '其他信息': 'info', '辅导员备注': 'doc'
+  };
+  function fieldsBlock(s) {
+    var groups = [];
+    (FIELD_GROUPS || []).forEach(function (grp) {
+      var rows = '';
+      (grp.keys || []).forEach(function (k) {
+        if (SKIP[k]) return;
+        try { if (window.isHiddenField && window.isHiddenField(k)) return; } catch (e) {}
+        var v = str(s[k]);
+        if (!v) return;
+        rows += '<div class="stu-kv" data-copy="' + esc(v) + '"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>';
+      });
+      if (rows) {
+        var gi = GROUP_ICON[grp.name] || 'doc';
+        groups.push('<div class="stu-card"><div class="stu-card-h">' + ico(gi, 15) +
+          esc(grp.name) + '</div>' + rows + '</div>');
+      }
+    });
+    return groups.join('');
+  }
+
+  function remarkBlock(s) {
+    return '<div class="stu-card"><div class="stu-card-h">' + ico('doc', 15) + '辅导员备注' +
+      '<i>仅存在本机</i></div>' +
+      '<textarea id="mbStuRemark" class="stu-remark" placeholder="记录该生的特殊情况、谈话要点、跟进事项…">' +
+      esc(s['备注（保密）'] || '') + '</textarea>' +
+      '<button class="mb-btn block" data-stu="save-remark">保存备注</button></div>';
+  }
+
+  function quickBlock(s) {
+    var tel = str(s['联系电话']);
+    var dorm = '';
+    try { dorm = window.dormKey ? (window.dormKey(s) || '') : ''; } catch (e) {}
+    if (dorm) { try { dorm = window.dormDisplayName ? window.dormDisplayName(dorm) : dorm; } catch (e) {} }
+    var items = [
+      ['phone', '打电话', tel ? 'tel' : ''],
+      ['copy', '复制学号', str(s['学号'])],
+      ['dorm', '复制宿舍', dorm],
+      ['plus', '加待办', 'todo']
+    ];
+    return '<div class="stu-quick">' + items.map(function (it) {
+      var off = !it[2] ? ' off' : '';
+      return '<button class="stu-q' + off + '" data-stu="quick" data-k="' + it[0] + '" data-v="' + esc(it[2]) + '">' +
+        '<span class="ic">' + ico(it[0], 20) + '</span><span>' + it[1] + '</span></button>';
+    }).join('') + '</div>';
+  }
+
+  function body(s) {
+    var g = gradeOf(s);
+    var nm = nameOf(s);
+    var cls = str(s['班级']);
+    var major = str(s['专业']);
+    var bits = [str(s['学号']), cls];
+    /* 班级名里通常已经含专业（俄语2401），再单列一次「俄语」只是占位 */
+    if (major && cls.indexOf(major) < 0) bits.push(major);
+    var sub = bits.filter(Boolean).map(esc).join('<em>·</em>');
+    return '<div class="stu-hero">' +
+      '<div class="stu-av ' + MB.tint(nm) + '">' + esc(nm.charAt(0)) + '</div>' +
+      '<div class="stu-id"><h2>' + esc(nm) + '</h2><p>' + (sub || '未填学号与班级') + '</p>' +
+      '<div class="stu-tags">' + tagsOf(s, g) + '</div></div></div>' +
+      quickBlock(s) + gradeBlock(s, g) + remarkBlock(s) + fieldsBlock(s) +
+      '<div class="stu-foot">字段来自导入的学籍表 · 想加减字段去「系统设置 → 字段设置」</div>';
+  }
+
+  /* ---------------------------------------------------------------- 打开 / 关闭 */
+  function openStudent(sid) {
+    var s = findStudent(sid);
+    if (!s) { toast('找不到这名学生'); return; }
+    if (API.pushed) { try { API.pushed.fn; } catch (e) {} }
+    close();
+    host = document.createElement('div');
+    host.className = 'mb-page stu-page';
+    host.innerHTML = '<div class="mb-page-bar">' +
+      '<button class="mb-ibtn" data-stu="back" aria-label="返回">' + ico('back', 22) + '</button>' +
+      '<div class="mb-page-t">学生详情</div>' +
+      '<button class="mb-ibtn" data-stu="menu" aria-label="更多">' + ico('more', 20) + '</button>' +
+      '</div><div class="mb-page-body" id="mbStuBody">' + body(s) + '</div>';
+    document.body.appendChild(host);
+    API._studentId = String(sid);
+    var b = document.getElementById('mbStuBody');
+    if (b) b.scrollTop = 0;
+  }
+  function close() {
+    if (host && host.parentNode) host.parentNode.removeChild(host);
+    host = null;
+    API._studentId = null;
+  }
+  MB.openStudent = openStudent;
+  MB.closeStudent = close;
+  API.studentBack = function () {
+    if (!API._studentId) return false;
+    close();
+    return true;
+  };
+
+  /* ---------------------------------------------------------------- 动作 */
+  function act(a, el) {
+    var sid = API._studentId;
+    var s = sid ? findStudent(sid) : null;
+    if (!s) return;
+    if (a === 'back') { close(); return; }
+    if (a === 'menu') { menu(s); return; }
+    if (a === 'grade-toggle') {
+      var box = document.getElementById('mbStuGrades');
+      if (!box) return;
+      var on = box.hasAttribute('hidden');
+      if (on) box.removeAttribute('hidden'); else box.setAttribute('hidden', '');
+      el.classList.toggle('on', on);
+      return;
+    }
+    if (a === 'save-remark') {
+      var ta = document.getElementById('mbStuRemark');
+      if (!ta) return;
+      try {
+        s['备注（保密）'] = ta.value;
+        if (window.save) window.save();
+        toast(ta.value.trim() ? '备注已保存' : '备注已清空');
+      } catch (e) { toast('保存失败'); }
+      return;
+    }
+    if (a === 'quick') {
+      var k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
+      if (k === 'phone') {
+        if (!v) { toast('没有登记电话'); return; }
+        try { window.location.href = 'tel:' + v; } catch (e) {}
+        copy(v, '电话已复制');
+        return;
+      }
+      if (k === 'todo') {
+        close();
+        if (MB.setTab) MB.setTab('schedule');
+        var tries = 0;
+        (function focusLater() {
+          var i = document.getElementById('mbTodoInput');
+          if (i) {
+            try {
+              i.value = '跟进 ' + nameOf(s) + '（' + (str(s['班级']) || '班级未填') + '）';
+              i.focus();
+              i.dispatchEvent(new Event('input', { bubbles: true }));
+            } catch (e) {}
+            return;
+          }
+          if (tries++ < 14) setTimeout(focusLater, 80);
+        })();
+        return;
+      }
+      copy(v, k === 'copy' ? '学号已复制' : '宿舍已复制');
+    }
+  }
+
+  function menu(s) {
+    API.openMenu(nameOf(s), [
+      { icon: 'doc', label: '编辑档案', sub: '改字段、传照片', onClick: function () {
+        try { window.openDetail(String(s['学号']), true); } catch (e) { toast('打不开编辑'); }
+      } },
+      { icon: 'share', label: '复制全部信息', sub: '粘贴到微信 / 文档', onClick: function () {
+        var out = [];
+        Object.keys(s).forEach(function (k) {
+          var v = str(s[k]);
+          if (!v || k.charAt(0) === '_') return;
+          out.push(k + '：' + v);
+        });
+        copy(out.join('\n'), '已复制全部信息');
+      } },
+      { icon: 'trash', label: '删除这名学生', sub: '会先让你确认', onClick: function () {
+        try { window.deleteStudent && window.deleteStudent(String(s['学号'])); } catch (e) { toast('删除失败'); }
+      } }
+    ]);
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-stu]') : null;
+    if (el) { act(el.getAttribute('data-stu'), el); return; }
+    /* 字段行：点一下复制值（移动端没有「选中文字再复制」的习惯） */
+    var kv = e.target && e.target.closest ? e.target.closest('.stu-kv[data-copy]') : null;
+    if (kv) copy(kv.getAttribute('data-copy'), '已复制');
+  });
 })();
