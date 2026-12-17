@@ -2,8 +2,9 @@
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-1E5A63)](LICENSE)
 [![Desktop](https://img.shields.io/badge/桌面版-v2.8.1-1E5A63)](https://github.com/xpsmsn/zuel-student-workstation/releases)
+[![Android](https://img.shields.io/badge/安卓版-v2.4.11-1E5A63)](#-安卓版android-50)
 [![HarmonyOS](https://img.shields.io/badge/鸿蒙版-v1.0.2-1E5A63)](#-鸿蒙版harmonyos-next)
-[![Platforms](https://img.shields.io/badge/平台-Windows%20%7C%20macOS%20%7C%20HarmonyOS-1E5A63)](#-平台支持)
+[![Platforms](https://img.shields.io/badge/平台-Windows%20%7C%20macOS%20%7C%20Android%20%7C%20HarmonyOS-1E5A63)](#-平台支持)
 
 面向高校辅导员的**本机**学生工作台。
 把教务 / 学工系统导出的表放进来，自动拼出学生画像、成绩、宿舍与学业预警；
@@ -24,7 +25,8 @@
 | Windows 10 / 11（64 位） | v2.8.1 | 单文件 HTML + 原生 JS，Tauri 套壳 | [GitHub Releases](https://github.com/xpsmsn/zuel-student-workstation/releases) 安装包 |
 | macOS（Intel / Apple 芯片通用） | v2.8.1 | 同上 | GitHub Releases 的 .dmg |
 | HarmonyOS NEXT | v1.0.2 | ArkTS / ArkUI 原生 | **已上架**华为应用市场，搜索「鹿晓南辅导员工作台」 |
-| Android / iOS | 规划中 | 路线定为 **ArkUI-X**，复用现有鸿蒙代码 | 未启动 |
+| Android 5.0+ | v2.4.11 | WebView 轻量壳，复用桌面版同一份 HTML | [GitHub Releases](https://github.com/xpsmsn/zuel-student-workstation/releases) 的 `.apk`（1.7 MB） |
+| iOS | 构建中 | 同上，GitHub Actions 云端出包 | 未发布（等开发者证书签名） |
 
 浏览器里也能直接跑：双击 `workstation.html` 即可（推荐 Chrome / Edge），数据格式与桌面版完全一致。
 
@@ -74,6 +76,32 @@
 > 应用市场里的名字带作者个人昵称前缀，与仓库名「ZUEL 辅导员工作台」是**同一个产品**
 > （包名 `com.luxiaonan.counselorworkstation`，功能与本仓库一致）。隐私政策见
 > [docs/release/privacy-policy.html](docs/release/privacy-policy.html)。
+
+---
+
+## 📲 安卓版（Android 5.0+）
+
+和鸿蒙版是同一个 App 的两套实现：界面还是 `workstation.html` 那一份，装进原生壳里，
+外面补一层专为手机重做的界面（`android-webview/assets/mobile/`）。
+
+- **体积**：APK **1.7 MB**，不含任何 `.so`，armv7 / arm64 / x86 全支持
+- **五个页签**：学生 · 日程 · 宿舍 · 内容库 · 我的，与鸿蒙版同一套信息架构
+- **学生名单**：行内只留姓名 / 班级宿舍 / 加权平均成绩，点开进完整详情页；
+  电话直接进拨号盘，宿舍可跳房间，备注可长按改
+- **学生详情**：除姓名和备注外，按学籍表原字段全量列出（8 组归位），每行右侧带动作图标
+- **返回栈**：抽屉 → 整屏弹窗 → 确认框 → 锁屏 → 扫码面板 → 上一级视图，逐层处理，
+  不会一点返回就退出
+- **三套主题**：浅色 / 暗黑 / 护眼，跟随系统深色模式；字号跟随系统放大
+- **扫码同步**：与鸿蒙版同一个入口——电脑上点「手机同步」出二维码，手机扫一下取数
+
+**怎么装**：到 [Releases](https://github.com/xpsmsn/zuel-student-workstation/releases) 下载
+`鹿晓南工作台-Android-WebView.apk` 直接安装（需在系统里允许「安装未知来源应用」）。
+
+> 目前是 **debug 签名**——直接覆盖升级会失败，装新版前先卸载旧版。
+> 正式上架应用商店前会换成正式证书。
+
+技术细节（桥接命令、扫码协议、构建脚本、交互层 52 项回归）见
+[android-webview/README.md](android-webview/README.md)。
 
 ---
 
@@ -132,7 +160,8 @@ index.html                  ← 跳转页，指向 workstation.html
 student-template-full.xlsx  ← 学生信息模板源文件（50 列 8 组）
 user-manual.docx            ← 用户使用手册
 app/                        ← Tauri 桌面壳；app/src/index.html 由脚本生成，勿手改
-harmony/                    ← 鸿蒙工程（ArkTS / ArkUI；未来 ArkUI-X 宿主工程也生成在这里）
+harmony/                    ← 鸿蒙工程（ArkTS / ArkUI 原生）
+android-webview/            ← 安卓 WebView 壳（免 Gradle 构建，复用根目录 HTML）
 docs/
   design/                   ← 视觉规范、评审整改记录；samples/ 为虚构数据样品图
   requirements/             ← 需求文档（鸿蒙 v1、字段命名规范、双端更新计划等）
@@ -154,7 +183,9 @@ DEVELOPING.md               ← 想改成你们学校的版本？看这里（含
 **技术上的一句话**：桌面版是单文件 HTML + 原生 JS，数据存本地，Tauri 套壳注入一层适配
 （导出落盘、外链走系统浏览器、关右键菜单）；鸿蒙版是 ArkTS / ArkUI 原生工程，
 数据格式与桌面版对齐，扫码同步直接读桌面版的数据文件。
-Android / iOS 路线定为 **ArkUI-X**——复用现有鸿蒙代码生成双端宿主工程，不另起炉灶。
+安卓 / iOS 是 **WebView 轻量壳**——同一份 `workstation.html` 装进原生壳，外面补一层
+`assets/mobile/` 移动界面（五页签、五层返回栈、手机原生化），APK 1.7 MB、不含任何 `.so`。
+最初试过 ArkUI-X，光引擎 `libarkui_android.so` 就 100 MB、压完 35 MB，已放弃。
 
 ---
 
@@ -165,6 +196,7 @@ Android / iOS 路线定为 **ArkUI-X**——复用现有鸿蒙代码生成双端
 - [CHANGELOG.md](CHANGELOG.md) —— 每个版本改了什么
 - [docs/design/visual-design-spec.md](docs/design/visual-design-spec.md) —— 改界面前必读的设计铁律
 - [harmony/README.md](harmony/README.md) —— 鸿蒙工程结构与构建脚本
+- [android-webview/README.md](android-webview/README.md) —— 安卓壳：桥接命令、扫码同步、移动界面层、构建
 - [.build/README.md](.build/README.md) —— 构建 / 测试脚本说明
 
 ## 📄 License
