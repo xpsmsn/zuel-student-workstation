@@ -1673,7 +1673,7 @@
 
   var navCat = '';
   /* 版本号：改 build.sh 的 versionName 时同步这里（WebView 拿不到 APK 的版本信息） */
-  var APP_VER = '2.4.9';
+  var APP_VER = '2.4.10';
 
   MB.headLibrary = function () {
     if (searchOpen) {
@@ -1933,7 +1933,14 @@
       };
     }).concat([{ icon: 'grid', label: '批次管理', onClick: A['batch'] }]));
   };
-  A['import-help'] = function () { try { API.openImportHelp(); } catch (e) { toast('打不开'); } };
+  /* ⚠️ 弹层实现在 p5.js 的 IIFE 里，挂在 window.__MBAnd 上；
+     本文件的 API 是 window.__MB（p1 那个），不是同一个对象 —— 写 API.openImportHelp
+     会 TypeError 被 catch 吞掉，只剩一句「打不开」。 */
+  A['import-help'] = function () {
+    var and = window.__MBAnd;
+    if (!and || typeof and.openImportHelp !== 'function') { toast('这个版本打不开导入指引'); return; }
+    try { and.openImportHelp(); } catch (e) { console.warn('[and] import-help', e); toast('打不开'); }
+  };
   A['remind-backup'] = function () {
     try { window.toggleBackupRemind(); } catch (e) { console.warn(e); }
     render();
@@ -2294,7 +2301,7 @@
        ③ 说明文字是写给第一次用的人看的字典 —— 用过一次就是噪音
      这里换成分组列表：32px 图标 + 标题 + 一行值，行高 56。桌面端一行不动。 */
 
-  var SET_VER = '2.4.9';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
+  var SET_VER = '2.4.10';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
 
   function setRow(o) {
     var act = o.act ? ' data-set="' + o.act + '"' : '';
@@ -2453,7 +2460,9 @@
       /* 弹窗是桌面 HTML 塞进 .modal 的，文案替换（侧栏→列表上方那套）不会自动跑 */
       setTimeout(function () {
         var mo = document.querySelector('.modal');
-        if (mo && API.fixCopy) { try { API.fixCopy(mo); } catch (e) { console.warn(e); } }
+        /* fixCopy 挂在 window.__MB 上（p1 那个），本文件的 API 是 __MBAnd ——
+           写 API.fixCopy 恒为 undefined，校准弹窗的文案替换从来没生效过。 */
+        if (mo && MB.fixCopy) { try { MB.fixCopy(mo); } catch (e) { console.warn(e); } }
       }, 60);
       return;
     }
@@ -2473,7 +2482,6 @@
     if (a === 'follow-system') { API.toggleFollow(); styleSettingsPage(); return; }
     if (a === 'backup') { try { window.openBackupRestore(); } catch (err) { toast('备份打不开'); } return; }
     if (a === 'export') { try { window.exportStudentsExcel(); } catch (err) { toast('导出失败'); } return; }
-    if (a === 'importhist') { API.openPage('importlog'); return; }
     if (a === 'batch') { try { window.openBatchManager(); } catch (err) { toast('打不开'); } return; }
     if (a === 'remind-backup') {
       try { window.toggleBackupRemind(); } catch (err) {}

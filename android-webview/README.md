@@ -18,7 +18,7 @@ ArkUI-X 的 iOS/安卓包里唯一的大件是引擎 `libarkui_android.so`：**1
 ## 目录
 
 ```
-AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.4.9/2004009）
+AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.4.10/2004010）
 assets/bridge.js                        注入到页面头部的桥：补出 __TAURI__.core.invoke、接管 <a download>
 assets/shell-ux.js                      壳层交互层：分层返回、导出结果条、忙碌遮罩、数据降级提示
 assets/mobile/mb.css                   移动端设计系统（四档圆角、七档字阶、三套主题，全部挂在 html.mb 下）
@@ -142,6 +142,19 @@ ANDROID_HOME=D:/Android/sdk JAVA_HOME=D:/Develop/jdk-17 bash build.sh
 修掉的两个坑：① 弹层 `z-index 201` 盖在全屏页 `150` 上面，点学生后不关弹层就是「点了没反应」；② 搜索框每次输入都重建，中文输入法被打断、光标跳末尾——现在只重画列表体。
 
 **宿舍页的两处改动**：按楼栋分组（只有一栋时不分组），组标题右侧「只看这栋」；床位从横排四个改 2×2 网格——横排只能塞下两个字，读起来像另一门语言。
+
+**2.4.10 修「导入前准备」点了只弹「打不开」**
+
+2.4.9 把「导入前准备」从设置页挪到「我的 → 数据」时，动作里写的是
+`API.openImportHelp()`。但 `p4.js` 的 `API` 是 `window.__MB`（p1 那个），
+而弹层实现在 `p5.js` 的 IIFE 里、挂的是 `window.__MBAnd` —— **两个不是同一个对象**，
+`API.openImportHelp` 恒为 `undefined`，TypeError 又被 `try/catch` 吞成一句「打不开」。
+
+改成显式取 `window.__MBAnd` 并判断类型，测试补了两条断言盯着。
+
+**顺带挖出同源的第二处**：`p5.js` 里校历校准弹窗的文案替换写的是 `API.fixCopy`，
+同样恒为 `undefined` —— 也就是说**校准弹窗里「侧栏」这类桌面词从来没被替换过**。
+改成 `MB.fixCopy`（`MB` 才是 `window.__MB`）。
 
 **2.4.9 全局去重：删掉三套锁，外观和收口到一处**
 
