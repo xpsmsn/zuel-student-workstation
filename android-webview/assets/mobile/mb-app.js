@@ -1673,7 +1673,7 @@
 
   var navCat = '';
   /* 版本号：改 build.sh 的 versionName 时同步这里（WebView 拿不到 APK 的版本信息） */
-  var APP_VER = '2.4.8';
+  var APP_VER = '2.4.9';
 
   MB.headLibrary = function () {
     if (searchOpen) {
@@ -1843,8 +1843,7 @@
         '<button class="mb-btn sm" data-act="batch-switch">切换</button></div>';
     }
 
-    /* 四个高频入口提到最上面。以前它们埋在「工具」组里，和「系统设置」「锁屏」
-       排在一起，想查个校历得先在一屏半里找。 */
+    /* 四个高频入口提到最上面。以前它们埋在「工具」组里，想查个校历要先翻一屏半。 */
     h += '<div class="mb-quick">' +
       qk('calendar', '校历作息', wk || '学年校历 · 作息表', 'cal') +
       qk('doc', '日历 / 课表', '整月视图 · 录课程', 'planner') +
@@ -1854,41 +1853,27 @@
 
     h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">数据</span></div><div class="mb-list">' +
       rowIc('upload', '导入学生数据', 'Excel / CSV', 'act:import') +
+      rowIc('doc', '导入前准备', '从教务系统导出名单 · 空白模板', 'act:import-help') +
       rowIc('download', '导出名单', 'Excel', 'act:export') +
       rowIc('shield', '导出完整备份', '换手机 / 重装前先做', 'act:backup') +
       rowIc('batch', '批次与历史', (S.batches || []).length + ' 个批次 · ' +
         ((S.importHistory || []).length + (S.backupHistory || []).length) + ' 条记录', 'act:batch-history') +
+      rowIc('bell', '导入后提醒备份',
+        S.backupRemindEnabled !== false ? '最多每 7 天一次' : '已关，不再弹窗', 'act:remind-backup') +
       '</div></div>';
 
     h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">手机</span></div><div class="mb-list">' +
       rowAnd('scan', 'scan', '扫码同步', '扫电脑上的二维码，把最新名单取过来') +
       rowAnd('remind-open', 'bell', '每日提醒', S.remindOn ? ('每天 ' + (S.remindTime || '08:00') + ' 提醒') : '关着 · 到点弹通知') +
-      /* 应用锁原来在「系统设置 → 手机上的常驻」那张卡里。2.4.5 整卡删掉（托盘/自启
-         手机上没有），但「用系统指纹解锁」是真功能，跟着挪到手机组，别丢。 */
-      rowAnd('device-unlock', 'lock', '应用锁', '用手机的指纹 / 面容，不用另记密码') +
       rowAnd('share', 'share', '分享导出的文件', window.__lastSaved || '先导出一份名单') +
       rowAnd('app-settings', 'shield', '系统权限', '相机 / 通知 / 电池') +
       '</div></div>';
 
-    h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">外观</span></div>' +
-      '<div class="mb-seg">' +
-      segBtn('light', 'sun', '明亮', S.theme) +
-      segBtn('dark', 'moon', '暗黑', S.theme) +
-      segBtn('eye', 'eye', '护眼', S.theme) +
-      '</div>' +
-      '<div class="mb-list" style="margin-top:8px">' +
-      rowAnd('follow-system', 'moon', '跟随系统深浅色', S.followSystem ? '已跟随（护眼模式下不生效）' : '当前手动选择') +
-      '</div></div>';
-
     h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">其他</span></div><div class="mb-list">' +
-      rowIc('grid', '系统设置', '学期 / 周次 / 数据', 'page:settings') +
+      rowIc('grid', '系统设置', '外观 / 学期 / 关于', 'page:settings') +
       rowIc('info', '使用指引', '', 'page:guide') +
-      rowIc('lock', '锁屏', '挡住学生数据', 'act:lock') +
-      rowIc('info', '版本', '手机端 ' + esc(APP_VER) + ' · ' + n + ' 名学生 / ' + (S.grades || []).length + ' 条成绩', '') +
       '</div></div>';
 
-    h += '<div style="text-align:center;padding:18px 16px 8px;font-size:12px;color:var(--m-t4);line-height:1.7">' +
-      '所有数据只存在本机，不联网上传<br>换手机前记得先「导出完整备份」</div>';
     return h;
   };
 
@@ -1921,10 +1906,6 @@
       '<div class="tx"><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
       (action ? '<span class="go">' + ico('chev', 18) + '</span>' : '') + '</div>';
   }
-  function segBtn(v, icon, label, cur) {
-    return '<button class="' + ((cur || 'light') === v ? 'on' : '') + '" data-act="theme" data-t="' + v + '">' +
-      '<span style="display:inline-flex;align-items:center;gap:5px">' + ico(icon, 15) + esc(label) + '</span></button>';
-  }
 
   A['theme'] = function (el) {
     try { setTheme(el.getAttribute('data-t')); } catch (e) { console.warn(e); }
@@ -1952,7 +1933,11 @@
       };
     }).concat([{ icon: 'grid', label: '批次管理', onClick: A['batch'] }]));
   };
-  A['lock'] = function () { try { toggleLock(); } catch (e) { toast('暂时不可用'); } };
+  A['import-help'] = function () { try { API.openImportHelp(); } catch (e) { toast('打不开'); } };
+  A['remind-backup'] = function () {
+    try { window.toggleBackupRemind(); } catch (e) { console.warn(e); }
+    render();
+  };
 
   /* ==========================================================================
      收口：把「每个 tab 各自的头/身」接上（p1 的 renderHead 只负责分发）
@@ -1974,7 +1959,8 @@
      · 托盘菜单   → 桌面长按快捷方式（扫码同步 / 加待办 / 学生名单）
      · 右键菜单   → 长按 → 底部弹层
      · 打开所在目录 → 系统分享面板（微信 / 邮件 / WPS）
-     · 应用内密码 → 系统生物识别 / 锁屏密码
+   2.4.9 起「应用内密码 / 应用锁 / 锁屏」整套删掉 —— 手机本身就要解锁，
+   进应用再输一次密码只是多一道。这个文件现在只剩「桥 + 设置页重建」。
    本文件只做「桥 + 界面」，业务动作仍然调用页面原有函数。
    ========================================================================== */
 (function () {
@@ -2110,28 +2096,6 @@
     toast('扫码模块没加载，请重装应用');
   }
 
-  /* ---------------------------------------------------------------- 设置页：把 Windows 那套换掉 */
-  function androidCardHTML() {
-    var t = remindTime();
-    return '<div class="card" style="margin-bottom:16px"><div class="card-body">' +
-      '<div class="opt-t" style="margin-bottom:8px">手机上的常驻</div>' +
-      '<div style="font-size:13px;color:#5a6668;line-height:1.8;margin-bottom:12px">' +
-      '手机不需要常驻，也没有系统托盘：切到后台系统会自动冻结，回来还在原处。' +
-      '想「到点提醒我」，用下面这一项。</div>' +
-      '<div class="opt-row"><div class="opt-l"><div class="opt-t">每日待办提醒</div>' +
-      '<div class="opt-d">每天 ' + esc(t) + ' 弹一条通知，点开直接进待办（不常驻、不耗电）</div></div>' +
-      '<div class="opt-c"><button class="btn" data-and="remind-open">设置时间</button></div></div>' +
-      '<div class="opt-row"><div class="opt-l"><div class="opt-t">桌面快捷方式</div>' +
-      '<div class="opt-d">长按桌面图标，可直接「扫码同步 / 加一条待办 / 打开学生名单」</div></div>' +
-      '<div class="opt-c"><span style="font-size:12px;color:#8d95a5">系统自带</span></div></div>' +
-      '<div class="opt-row"><div class="opt-l"><div class="opt-t">应用锁</div>' +
-      '<div class="opt-d">用手机自带的指纹 / 面容 / 锁屏密码，不用再记一个密码</div></div>' +
-      '<div class="opt-c"><button class="btn" data-and="device-unlock">用系统验证</button></div></div>' +
-      '<div class="opt-row"><div class="opt-l"><div class="opt-t">通知与权限</div>' +
-      '<div class="opt-d">相机（扫码）、通知（提醒）、电池（后台同步）都在系统设置里</div></div>' +
-      '<div class="opt-c"><button class="btn" data-and="app-settings">打开系统设置</button></div></div>' +
-      '</div></div>';
-  }
 
   /* 接管页的区块小标题（桌面用 .opt-t / .card-title）不少是纯文字，
      一屏看下去全是字，没有落点。按文案给一个图标，找不到就不加 ——
@@ -2330,7 +2294,7 @@
        ③ 说明文字是写给第一次用的人看的字典 —— 用过一次就是噪音
      这里换成分组列表：32px 图标 + 标题 + 一行值，行高 56。桌面端一行不动。 */
 
-  var SET_VER = '2.4.8';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
+  var SET_VER = '2.4.9';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
 
   function setRow(o) {
     var act = o.act ? ' data-set="' + o.act + '"' : '';
@@ -2356,12 +2320,16 @@
     try { w = semesterWeek(); } catch (e) { console.warn(e); }
     var wk = w ? (w.raw < 1 ? '未开学' : (w.raw > w.weeks ? '假期中' : '第 ' + w.raw + ' 周')) : '未设置';
     var weeks = Number(sem.weeks) || 18;
-    var nImp = (S.importHistory || []).length;
-    var nBat = (S.batches || []).length;
-    var remind = S.backupRemindEnabled !== false;
 
     return '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">外观</span></div></div>' +
       setSeg() +
+      '<div class="mb-list" style="margin-top:8px">' +
+      setRow({
+        icon: 'moon', t: '跟随系统深浅色',
+        d: S.followSystem ? '已跟随（护眼模式下不生效）' : '当前手动选择',
+        act: 'follow-system'
+      }) +
+      '</div>' +
 
       '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">学期</span></div><div class="mb-list">' +
       '<div class="mb-link"><div class="mb-av sm t1" style="background:var(--m-surface-2);color:var(--m-t2)">' +
@@ -2371,20 +2339,6 @@
         '</div>' +
       setRow({ icon: 'grid', t: '本学期总周数', d: '', v: weeks + ' 周', act: 'weeks' }) +
       setRow({ icon: 'doc', t: '学期名称', d: '', v: esc(sem.name || '未填'), act: 'semname' }) +
-      '</div></div>' +
-
-      '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">数据</span></div><div class="mb-list">' +
-      setRow({ icon: 'upload', t: '导入学生', d: 'Excel / CSV 名册', act: 'import' }) +
-      setRow({ icon: 'doc', t: '导入前准备', d: '不知道从哪导 · 空白模板', act: 'import-help' }) +
-      setRow({ icon: 'shield', t: '备份与恢复', d: '导出 .json · 还原 · 备份清单', act: 'backup' }) +
-      setRow({ icon: 'download', t: '导出名单', d: 'Excel，默认导全部', act: 'export' }) +
-      setRow({ icon: 'doc', t: '导入历史', d: '可回退到导入前', v: nImp + ' 条', act: 'importhist' }) +
-      setRow({ icon: 'batch', t: '批次管理', d: '', v: nBat + ' 个', act: 'batch' }) +
-      '<div class="mb-link"><div class="mb-av sm t1" style="background:var(--m-surface-2);color:var(--m-t2)">' +
-        MB.ico('bell', 17) + '</div>' +
-        '<div class="tx"><b>导入后提醒我备份</b><small>' + (remind ? '最多每 7 天一次' : '已关，不再弹窗') + '</small></div>' +
-        '<button class="mb-switch ' + (remind ? 'on' : '') + '" data-set="remind-backup" role="switch" ' +
-        'aria-checked="' + (remind ? 'true' : 'false') + '"><i></i></button></div>' +
       '</div></div>' +
 
       '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">关于</span></div><div class="mb-list">' +
@@ -2462,6 +2416,27 @@
     });
   }
 
+  /** 导入前准备：从教务系统导名单的步骤 + 空白模板。
+   *  2.4.9 从「设置 → 数据」挪到「我的 → 数据」。 */
+  API.openImportHelp = function () {
+    openSheet('导入前准备', '<div class="mb-list" style="margin:0">' +
+      '<div class="mb-act" data-help="guide"><span>先看导入指引</span><span class="sub">从教务系统导出名单的步骤</span></div>' +
+      '<div class="mb-act" data-help="tpl"><span>下载空白模板</span><span class="sub">没有现成的表就填这张</span></div>' +
+      '</div>', function (host) {
+      host.addEventListener('click', function (ev) {
+        var r = ev.target.closest('[data-help]');
+        if (!r) return;
+        closeSheet();
+        setTimeout(function () {
+          try {
+            if (r.getAttribute('data-help') === 'guide') window.gotoGuide();
+            else window.downloadBlankTemplate();
+          } catch (err) { toast('打不开'); }
+        }, 80);
+      });
+    });
+  };
+
   function saveSem(patch) {
     S.semester = Object.assign({ name: '', start: '', weeks: 18 }, S.semester || {}, patch);
     try { save(); } catch (e) { console.warn(e); }
@@ -2494,25 +2469,8 @@
       return;
     }
     if (a === 'import') { try { window.openImport(); } catch (err) { toast('导入打不开'); } return; }
-    if (a === 'import-help') {
-      openSheet('导入前准备', '<div class="mb-list" style="margin:0">' +
-        '<div class="mb-act" data-help="guide"><span>先看导入指引</span><span class="sub">从教务系统导出名单的步骤</span></div>' +
-        '<div class="mb-act" data-help="tpl"><span>下载空白模板</span><span class="sub">没有现成的表就填这张</span></div>' +
-        '</div>', function (host) {
-        host.addEventListener('click', function (ev) {
-          var r = ev.target.closest('[data-help]');
-          if (!r) return;
-          closeSheet();
-          setTimeout(function () {
-            try {
-              if (r.getAttribute('data-help') === 'guide') window.gotoGuide();
-              else window.downloadBlankTemplate();
-            } catch (err) { toast('打不开'); }
-          }, 80);
-        });
-      });
-      return;
-    }
+    if (a === 'import-help') { API.openImportHelp(); return; }
+    if (a === 'follow-system') { API.toggleFollow(); styleSettingsPage(); return; }
     if (a === 'backup') { try { window.openBackupRestore(); } catch (err) { toast('备份打不开'); } return; }
     if (a === 'export') { try { window.exportStudentsExcel(); } catch (err) { toast('导出失败'); } return; }
     if (a === 'importhist') { API.openPage('importlog'); return; }
@@ -2597,12 +2555,6 @@
       if (has('openAppSettings')) N.openAppSettings();
       return;
     }
-    if (a === 'device-unlock') {
-      if (has('unlockDevice')) N.unlockDevice();
-      else toast('这个版本不支持系统验证');
-      return;
-    }
-    if (a === 'follow-system') { API.toggleFollow(); return; }
   });
 
   /* 通知权限结果回来 → 重开提醒弹层，让状态变过来 */
@@ -2610,11 +2562,6 @@
     toast('通知权限已更新');
     closeSheet();
     openReminder();
-  };
-
-  window.__onDeviceUnlock = function (ok) {
-    if (ok) { toast('验证通过'); return; }
-    toast('这台手机还没设锁屏密码，请先在系统设置里设置');
   };
 
   /* 启动：主题 + 桌面快捷方式带来的动作 */

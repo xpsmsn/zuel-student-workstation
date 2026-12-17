@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
-import android.app.KeyguardManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
@@ -75,7 +74,6 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1001;
     private static final int REQ_WRITE = 1002;
     private static final int REQ_CAMERA = 1003;
-    private static final int REQ_LOCK = 1004;
 
     private WebView web;
     private FrameLayout root;
@@ -404,10 +402,6 @@ public class MainActivity extends Activity {
                 }
                 pendingPerm = null;
             }
-            return;
-        }
-        if (requestCode == REQ_LOCK) {
-            notifyJs("window.__onDeviceUnlock", resultCode == RESULT_OK);
             return;
         }
         if (requestCode == REQ_FILE) {
@@ -867,31 +861,6 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "{\"ok\":false,\"e\":\"" + esc(e.getMessage()) + "\"}";
             }
-        }
-
-        /** 应用锁：优先用系统生物识别 / 锁屏密码（不引入任何依赖库）。 */
-        @JavascriptInterface
-        public void unlockDevice() {
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
-                        if (km == null || !km.isDeviceSecure()) {
-                            notifyJs("window.__onDeviceUnlock", false);
-                            return;
-                        }
-                        Intent i = km.createConfirmDeviceCredentialIntent("解锁工作台", "验证身份后查看学生数据");
-                        if (i == null) {
-                            notifyJs("window.__onDeviceUnlock", false);
-                            return;
-                        }
-                        startActivityForResult(i, REQ_LOCK);
-                    } catch (Exception e) {
-                        notifyJs("window.__onDeviceUnlock", false);
-                    }
-                }
-            });
         }
 
         /**

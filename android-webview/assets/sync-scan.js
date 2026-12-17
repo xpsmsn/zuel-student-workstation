@@ -24,8 +24,10 @@
   /* ---------------- 入口：顶栏「扫码同步」图标 ---------------- */
   function mount() {
     if (document.getElementById('__scan_top')) return;
-    var lock = document.getElementById('lockBtn');
-    if (!lock || !lock.parentNode) return;
+    /* 锚点优先用「锁屏」按钮，它没了就退到「显示模式」按钮 ——
+       2.4.9 把锁屏整个删掉了，写死 lockBtn 会让扫码入口直接消失。 */
+    var anchor = document.getElementById('lockBtn') || document.getElementById('themeCycle');
+    if (!anchor || !anchor.parentNode) return;
     var b = document.createElement('button');
     b.id = '__scan_top';
     b.className = 'icon-btn';
@@ -33,7 +35,7 @@
     b.setAttribute('aria-label', '扫码同步');
     b.innerHTML = SCAN_SVG;
     b.onclick = openPanel;
-    lock.parentNode.insertBefore(b, lock);
+    anchor.parentNode.insertBefore(b, anchor);
   }
 
   if (document.readyState === 'loading') {
