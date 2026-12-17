@@ -6,7 +6,10 @@ import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.app.KeyguardManager;
 import android.app.NotificationManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -851,6 +854,45 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+
+        /**
+         * 复制文本到系统剪贴板。
+         * 为什么不用网页自带的 navigator.clipboard：WebView 里它经常被拒
+         * （没有用户手势、页面被判定不安全），失败后页面会退到 execCommand，
+         * 而 execCommand 在 WebView 里同样经常返回 false —— 表现就是「复制失败」。
+         * 直接问系统要剪贴板最稳。
+         */
+        @JavascriptInterface
+        public String copyText(String text) {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm == null) return "{\"ok\":false,\"e\":\"剪贴板不可用\"}";
+                cm.setPrimaryClip(ClipData.newPlainText("鹿晓南工作台", text == null ? "" : text));
+                return "{\"ok\":true}";
+            } catch (Exception e) {
+                return "{\"ok\":false,\"e\":\"复制失败\"}";
+            }
+        }
+
+        /**
+         * 打开拨号盘（ACTION_DIAL，只填号码不拨出，不需要通话权限）。
+         * 为什么不用 location.href='tel:'：WebView 对 tel: 这类自定义 scheme
+         * 的拦截取决于版本，多数情况下 shouldOverrideUrlLoading 收不到，
+         * 页面只会闪一下然后什么都没发生。
+         */
+        @JavascriptInterface
+        public String dial(String phone) {
+            try {
+                String p = phone == null ? "" : phone.replaceAll("[^0-9+]", "");
+                if (p.isEmpty()) return "{\"ok\":false,\"e\":\"号码为空\"}";
+                Intent i = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + p));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return "{\"ok\":true}";
+            } catch (Exception e) {
+                return "{\"ok\":false,\"e\":\"打不开拨号盘\"}";
+            }
         }
 
         @JavascriptInterface

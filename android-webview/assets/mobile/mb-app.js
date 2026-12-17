@@ -274,6 +274,8 @@
     ['顶栏', '顶部'],
     ['右上角', '屏幕右上角'],
     /* 手指没有「悬停」，也没有「文件夹」这个概念 */
+    ['悬停可看名称', '长按可看名称'],
+    ['悬停', '长按'],
     ['鼠标停在', '手指按住'],
     ['移开继续', '松手继续'],
     ['打开文件夹', '打开下载目录'],
@@ -282,8 +284,8 @@
     ['「在文件夹中显示」会在文件资源管理器中定位到该备份文件（macOS 在访达里高亮）',
      '「打开」用其他应用查看这份备份；「分享」可以直接发给同事']
   ];
-  function fixPageCopy() {
-    var host = $('mainArea');
+  /* 文案替换可以作用到任意容器：接管页（#mainArea）、桌面弹窗（.modal）都走这一份 */
+  function fixCopyIn(host) {
     if (!host) return;
     var walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, null);
     var nodes = [];
@@ -296,6 +298,8 @@
       if (out !== t) n.nodeValue = out;
     });
   }
+  function fixPageCopy() { fixCopyIn($('mainArea')); }
+  API.fixCopy = fixCopyIn;
 
   function popPage() {
     var ma = $('mainArea');
@@ -487,6 +491,21 @@
   API.setQ = function (v) { searchQ = v; };
   API.openSearch = function () { searchOpen = true; render(); };
   API.setTab = function (t) { MB.tab = t; render(true); };
+  /* 按班级回名单：班级是学号之外第二常用的定位方式，点一下就该看到这一班 */
+  API.gotoClass = function (cls) {
+    var c = String(cls == null ? '' : cls).trim();
+    try {
+      S.classFilter = c || 'all';
+      S.quickView = 'all';
+      S._search = '';
+    } catch (e) { console.warn(e); }
+    searchOpen = false;
+    searchQ = '';
+    API._restore = null;
+    MB.selMode = false;
+    MB.tab = 'students';
+    render(true);
+  };
   API.openPage = API.openPage;
   /* ==========================================================================
      学生 · 名单
@@ -2321,6 +2340,25 @@
     } catch (e) {}
     return sid ? findStudent(sid) : null;
   }
+  /* 拨号：优先走原生（ACTION_DIAL，只填号不拨出）。
+     为什么不用 location.href='tel:'：WebView 对自定义 scheme 的拦截看版本，
+     多数情况 shouldOverrideUrlLoading 收不到，页面只会闪一下。 */
+  function dial(tel) {
+    var t = String(tel == null ? '' : tel).trim();
+    if (!t) { toast('没有登记电话'); return; }
+    var N = window.AndroidNative;
+    if (N && typeof N.dial === 'function') {
+      try {
+        var raw = N.dial(t);
+        var r = null;
+        try { r = JSON.parse(raw); } catch (e) {}
+        if (!r || r.ok) return;
+        toast(r.e || '打不开拨号盘');
+        return;
+      } catch (e) { console.warn('[mb] dial', e); }
+    }
+    try { window.location.href = 'tel:' + t; } catch (e) { toast('打不开拨号盘'); }
+  }
   function gradeOf(s) { try { return window.gradeOf(s); } catch (e) { return null; } }
   function nameOf(s) { try { return window.studentName(s) || '未填姓名'; } catch (e) { return '未填姓名'; } }
   function str(v) { return v == null ? '' : String(v).trim(); }
@@ -2374,8 +2412,21 @@
       '</div>';
   }
 
-  /* 字段分组：名、联系方式、住宿在最前面已经露过脸的，不再重复 */
-  var SKIP = { '姓名': 1, '班级': 1, '专业': 1, '宿舍': 1, '联系电话': 1, '备注（保密）': 1 };
+  /* 字段分组：这里放的是**原始数据**，一行都不许省。
+     上面那几个大按钮是「顺手」，这里才是「核对」—— 学生可能留了两个电话、
+     电话可能已经停机，看不到原文就只能靠记忆。所以除了姓名（顶上大字写着）
+     和备注（下面有独立输入框），其余字段全部按原样列出来。 */
+  var SKIP = { '姓名': 1, '备注（保密）': 1 };
+
+  /* 每个字段点一下做什么：电话拨号、宿舍跳房间、班级回名单筛这一班、其余复制 */
+  function fieldKind(k) {
+    if (/电话|手机|联系方式/.test(k)) return 'tel';
+    if (k === '宿舍') return 'dorm';
+    if (k === '班级') return 'cls';
+    return 'copy';
+  }
+  var KIND_ICON = { tel: 'phone', dorm: 'dorm', cls: 'students', copy: 'copy' };
+  var KIND_TIP = { tel: '拨打', dorm: '查看宿舍', cls: '只看这个班', copy: '复制' };
   var GROUP_ICON = {
     '基本信息': 'students', '联系方式': 'phone', '住宿': 'dorm',
     '学籍与培养': 'doc', '家庭与户籍': 'me', '在校表现': 'chart',
@@ -2390,7 +2441,11 @@
         try { if (window.isHiddenField && window.isHiddenField(k)) return; } catch (e) {}
         var v = str(s[k]);
         if (!v) return;
-        rows += '<div class="stu-kv" data-copy="' + esc(v) + '"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>';
+        var kind = fieldKind(k);
+        rows += '<div class="stu-kv stu-kv-a" data-stu="field" data-k="' + esc(k) + '"' +
+          ' data-v="' + esc(v) + '" data-fa="' + kind + '">' +
+          '<span>' + esc(k) + '</span><b>' + esc(v) + '</b>' +
+          '<i class="kv-act" aria-label="' + esc(KIND_TIP[kind]) + '">' + ico(KIND_ICON[kind], 15) + '</i></div>';
       });
       if (rows) {
         var gi = GROUP_ICON[grp.name] || 'doc';
@@ -2446,16 +2501,19 @@
        去掉连字符以后就对不上了。 */
     var dorm = '';
     try { dorm = window.dormKey ? (window.dormKey(s) || '') : ''; } catch (e) {}
+    /* 图标名和动作名分开写：以前把图标名当动作名用（data-k="dorm" 却判断
+       'room'、data-k="plus" 却判断 'todo'），结果「查宿舍」「加待办」都掉进
+       复制分支，弹的是「宿舍已复制」—— 点了没反应就是这么来的。 */
     var items = [
-      ['phone', '打电话', tel ? 'tel' : ''],
-      ['dorm', '查宿舍', dorm],
-      ['plus', '加待办', 'todo'],
-      ['copy', '复制学号', str(s['学号'])]
+      { ic: 'phone', label: '打电话', k: 'phone', v: tel, off: !tel },
+      { ic: 'dorm', label: '查宿舍', k: 'dorm', v: dorm, off: !dorm },
+      { ic: 'plus', label: '加待办', k: 'todo', v: 'todo', off: false },
+      { ic: 'copy', label: '复制学号', k: 'sid', v: str(s['学号']), off: !str(s['学号']) }
     ];
     return '<div class="stu-quick">' + items.map(function (it) {
-      var off = !it[2] ? ' off' : '';
-      return '<button class="stu-q' + off + '" data-stu="quick" data-k="' + it[0] + '" data-v="' + esc(it[2]) + '">' +
-        '<span class="ic">' + ico(it[0], 20) + '</span><span>' + it[1] + '</span></button>';
+      return '<button class="stu-q' + (it.off ? ' off' : '') + '" data-stu="quick"' +
+        ' data-k="' + it.k + '" data-v="' + esc(it.v) + '">' +
+        '<span class="ic">' + ico(it.ic, 20) + '</span><span>' + it.label + '</span></button>';
     }).join('') + '</div>';
   }
 
@@ -2464,13 +2522,18 @@
     var nm = nameOf(s);
     var cls = str(s['班级']);
     var major = str(s['专业']);
-    var bits = [str(s['学号']), cls];
-    /* 班级名里通常已经含专业（俄语2401），再单列一次「俄语」只是占位 */
-    if (major && cls.indexOf(major) < 0) bits.push(major);
-    var sub = bits.filter(Boolean).map(esc).join('<em>·</em>');
+    /* 学号、班级各有动作：学号点一下复制，班级点一下回名单筛这一班。
+       以前这两段只是印在名字下面的装饰文字，用户要操作得绕到下面的字段区去点。 */
+    var sid = str(s['学号']);
+    var bits = [];
+    if (sid) bits.push('<span data-stu="field" data-k="学号" data-v="' + esc(sid) + '" data-fa="copy">' + esc(sid) + '</span>');
+    if (cls) bits.push('<span data-stu="field" data-k="班级" data-v="' + esc(cls) + '" data-fa="cls">' + esc(cls) + '</span>');
+    if (major && cls.indexOf(major) < 0) bits.push(esc(major));
+    var sub = bits.join('<em>·</em>');
     return '<div class="stu-hero">' +
       '<div class="stu-av ' + MB.tint(nm) + '">' + esc(nm.charAt(0)) + '</div>' +
-      '<div class="stu-id"><h2>' + esc(nm) + '</h2><p>' + (sub || '未填学号与班级') + '</p>' +
+      '<div class="stu-id"><h2 data-stu="field" data-k="姓名" data-v="' + esc(nm) + '" data-fa="copy">' +
+      esc(nm) + '</h2><p>' + (sub || '未填学号与班级') + '</p>' +
       '<div class="stu-tags">' + tagsOf(s, g) + '</div></div></div>' +
       dormBar(s) + quickBlock(s) + gradeBlock(s, g) + remarkBlock(s) + fieldsBlock(s) +
       '<div class="stu-foot">字段来自导入的学籍表 · 想加减字段去「系统设置 → 字段设置」</div>';
@@ -2555,58 +2618,78 @@
       } catch (e) { toast('保存失败'); }
       return;
     }
-    if (a === 'open-dorm') {
-      var dk = el.getAttribute('data-k') || '';
-      if (!dk) { toast('这名学生没有登记宿舍'); return; }
-      /* 记下从谁那儿跳走的：看完宿舍按返回，应该回到这个人，
-         而不是把人扔回两百多人的名单里重新找。 */
-      var me = { idx: API._studentIdx, sid: API._studentId };
-      API._restore = function () { openStudentAt(me.idx, me.sid); };
-      close();
-      try { API.openRoom(dk); } catch (e) { API._restore = null; toast('打不开宿舍'); }
-      return;
-    }
+    if (a === 'open-dorm') { jumpDorm(s); return; }
     if (a === 'quick') {
-      var k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
-      if (k === 'phone') {
-        if (!v) { toast('没有登记电话'); return; }
-        try { window.location.href = 'tel:' + v; } catch (e) {}
-        copy(v, '电话已复制');
-        return;
-      }
-      if (k === 'room') {
-        var me2 = { idx: API._studentIdx, sid: API._studentId };
-        API._restore = function () { openStudentAt(me2.idx, me2.sid); };
-        close();
-        try { API.openRoom(v); } catch (e) { API._restore = null; toast('打不开宿舍'); }
-        return;
-      }
+      var k = el.getAttribute('data-k'), v = el.getAttribute('data-v') || '';
+      if (k === 'phone') { dial(v); return; }
+      if (k === 'dorm') { jumpDorm(s); return; }
+      if (k === 'sid') { copy(v, '学号已复制'); return; }
       if (k === 'todo') {
+        /* 跳日程页 + 把这条待办填好 + 光标落到输入框。
+           用户要的是「记下这件事」，不是「打开一个空白页自己再敲一遍」。 */
         close();
         if (MB.setTab) MB.setTab('schedule');
+        var text = '跟进 ' + nameOf(s) + '（' + (str(s['班级']) || '班级未填') + '）';
         var tries = 0;
         (function focusLater() {
           var i = document.getElementById('mbTodoInput');
           if (i) {
             try {
-              i.value = '跟进 ' + nameOf(s) + '（' + (str(s['班级']) || '班级未填') + '）';
+              i.value = text;
               i.focus();
               i.dispatchEvent(new Event('input', { bubbles: true }));
+              var len = i.value.length;
+              try { i.setSelectionRange(len, len); } catch (e) {}
             } catch (e) {}
+            toast('已填入待办，回车就存');
             return;
           }
-          if (tries++ < 14) setTimeout(focusLater, 80);
+          if (tries++ < 20) setTimeout(focusLater, 80);
         })();
         return;
       }
-      copy(v, k === 'copy' ? '学号已复制' : '宿舍已复制');
+      copy(v, '已复制');
+      return;
     }
+    if (a === 'field') {
+      var fk = el.getAttribute('data-k'), fv = el.getAttribute('data-v') || '',
+          fa = el.getAttribute('data-fa');
+      if (!fv) { toast('这一项是空的'); return; }
+      if (fa === 'tel') { dial(fv); return; }
+      if (fa === 'dorm') { jumpDorm(s); return; }
+      if (fa === 'cls') {
+        close();
+        try {
+          if (typeof API.gotoClass === 'function') API.gotoClass(fv);
+          else { MB.tab = 'students'; API.render(true); }
+        } catch (e) { console.warn(e); }
+        toast('已按班级筛选：' + fv);
+        return;
+      }
+      copy(fv, fk + ' 已复制');
+    }
+  }
+
+  /* 去这间宿舍：先切页签，再弹出床位表；返回时回到这个人 */
+  function jumpDorm(s) {
+    var dk = '';
+    try { dk = window.dormKey ? (window.dormKey(s) || '') : ''; } catch (e) {}
+    if (!dk) { toast('这名学生没有登记宿舍'); return; }
+    var me = { idx: API._studentIdx, sid: API._studentId };
+    API._restore = function () { openStudentAt(me.idx, me.sid); };
+    close();
+    try { API.openRoom(dk); } catch (e) { API._restore = null; toast('打不开宿舍'); }
   }
 
   function menu(s) {
     API.openMenu(nameOf(s), [
       { icon: 'doc', label: '编辑档案', sub: '改字段、传照片', onClick: function () {
         try { window.openDetail(String(s['学号']), true); } catch (e) { toast('打不开编辑'); }
+        /* 桌面弹窗里还写着「悬停可看名称」—— 手机上手指没有悬停，
+           弹窗不在 #mainArea 里，接管页那套替换够不着它，这里补一次。 */
+        setTimeout(function () {
+          try { API.fixCopy && API.fixCopy(document.querySelector('.modal')); } catch (e) {}
+        }, 60);
       } },
       { icon: 'share', label: '复制全部信息', sub: '粘贴到微信 / 文档', onClick: function () {
         var out = [];
@@ -2626,8 +2709,5 @@
   document.addEventListener('click', function (e) {
     var el = e.target && e.target.closest ? e.target.closest('[data-stu]') : null;
     if (el) { act(el.getAttribute('data-stu'), el); return; }
-    /* 字段行：点一下复制值（移动端没有「选中文字再复制」的习惯） */
-    var kv = e.target && e.target.closest ? e.target.closest('.stu-kv[data-copy]') : null;
-    if (kv) copy(kv.getAttribute('data-copy'), '已复制');
   });
 })();

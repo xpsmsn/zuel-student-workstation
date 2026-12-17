@@ -1105,6 +1105,8 @@ html.mb .mb-miss { color: var(--m-t4); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .stu-id p em { font-style: normal; color: var(--m-t4); margin: 0 5px; }
+.stu-id p span { -webkit-tap-highlight-color: transparent; }
+.stu-id p span:active { color: var(--m-acc); }
 .stu-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .stu-tag {
   height: 20px; padding: 0 8px;
@@ -1150,6 +1152,29 @@ html.mb .mb-miss { color: var(--m-t4); }
 .stu-dorm:active { background: var(--m-surface-2); }
 .stu-dorm.off .ic { color: var(--m-t4); }
 .stu-dorm.off .tx b { color: var(--m-t3); font-weight: 500; }
+
+/* 字段行右侧的动作图标：电话 / 宿舍 / 班级 / 复制。
+   没有它，用户不知道这一行能点 —— 只能靠乱戳。 */
+.stu-kv-a { gap: 8px; }
+.stu-kv-a > b { flex: 1; min-width: 0; text-align: right; word-break: break-all; }
+.stu-kv-a .kv-act {
+  flex: none;
+  display: flex; align-items: center;
+  /* 值换行时图标贴第一行，不要悬在中间 */
+  align-self: flex-start;
+  margin-top: 2px;
+  color: var(--m-t4);
+  transition: color .12s ease;
+}
+.stu-kv-a:active { background: var(--m-surface-2); }
+.stu-kv-a:active .kv-act { color: var(--m-acc); }
+.stu-kv-a[data-fa="tel"] .kv-act,
+.stu-kv-a[data-fa="dorm"] .kv-act,
+.stu-kv-a[data-fa="cls"] .kv-act { color: var(--m-acc); opacity: .75; }
+
+/* 姓名也能点（复制），按下有反馈 */
+.stu-id h2 { -webkit-tap-highlight-color: transparent; }
+.stu-id h2:active { color: var(--m-acc-deep); }
 
 /* 四个快捷动作：图标在上、文字在下，热区 64 */
 .stu-quick {

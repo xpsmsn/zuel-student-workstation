@@ -37,6 +37,35 @@
 
   window.__TAURI__ = { core: { invoke: invoke }, __isShell: 'android' };
 
+  /* ---------------- 剪贴板交给系统 ----------------
+     WebView 里 navigator.clipboard 常被拒（无手势 / 页面被判定不安全），
+     失败后页面会退到 execCommand，而它在 WebView 里也常返回 false ——
+     表现就是「复制失败」。这里直接把 writeText 换成走原生，页面代码不用改。 */
+  try {
+    var clip = {
+      writeText: function (t) {
+        return new Promise(function (res, rej) {
+          var raw;
+          try { raw = N.copyText(String(t == null ? '' : t)); } catch (e) { rej(e); return; }
+          var r = null;
+          try { r = JSON.parse(raw); } catch (e) {}
+          if (r && r.ok) res(); else rej((r && r.e) || '复制失败');
+        });
+      },
+      readText: function () { return Promise.reject('不支持'); }
+    };
+    /* clipboard 是 Navigator 原型上的 getter，直接改实例多数浏览器会静默失败，
+       所以往原型上覆盖；两步都试，失败也不影响页面（copyPlain 里还有一条原生路径）。 */
+    try { Object.defineProperty(navigator, 'clipboard', { value: clip, configurable: true, writable: true }); } catch (e1) {}
+    if (!navigator.clipboard || navigator.clipboard.writeText !== clip.writeText) {
+      try {
+        Object.defineProperty(window.Navigator.prototype, 'clipboard', {
+          get: function () { return clip; }, configurable: true
+        });
+      } catch (e2) { console.warn('[壳] 剪贴板接管失败', e2); }
+    }
+  } catch (e) { console.warn('[壳] 剪贴板接管失败', e); }
+
   /* ---------------- blob:/data: 下载交给原生保存到「下载/鹿晓南工作台」 ---------------- */
   function deliver(a) {
     var href = a.href || '';

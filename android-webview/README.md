@@ -18,7 +18,7 @@ ArkUI-X 的 iOS/安卓包里唯一的大件是引擎 `libarkui_android.so`：**1
 ## 目录
 
 ```
-AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.4.0/2004000）
+AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.4.1/2004001）
 assets/bridge.js                        注入到页面头部的桥：补出 __TAURI__.core.invoke、接管 <a download>
 assets/shell-ux.js                      壳层交互层：分层返回、导出结果条、忙碌遮罩、数据降级提示
 assets/mobile/mb.css                   移动端设计系统（四档圆角、七档字阶、三套主题，全部挂在 html.mb 下）
@@ -140,6 +140,40 @@ ANDROID_HOME=D:/Android/sdk JAVA_HOME=D:/Develop/jdk-17 bash build.sh
 修掉的两个坑：① 弹层 `z-index 201` 盖在全屏页 `150` 上面，点学生后不关弹层就是「点了没反应」；② 搜索框每次输入都重建，中文输入法被打断、光标跳末尾——现在只重画列表体。
 
 **宿舍页的两处改动**：按楼栋分组（只有一栋时不分组），组标题右侧「只看这栋」；床位从横排四个改 2×2 网格——横排只能塞下两个字，读起来像另一门语言。
+
+**2.4.1 修「点了没反应」**
+
+详情页四个快捷动作原来全掉进复制分支：`data-k` 填的是图标名（`dorm` / `plus`），
+判断用的却是动作名（`room` / `todo`），谁都没命中，最后统一走 `copy(v, …)` ——
+点「查宿舍」「加待办」弹的都是「宿舍已复制」。现在图标名和动作名分开，四个动作各归各位：
+
+| 动作 | 行为 |
+|---|---|
+| 打电话 | 走原生 `ACTION_DIAL`，只填号不拨出（不需要通话权限） |
+| 查宿舍 | 切宿舍页签 + 弹出那间房的床位表；返回回这个学生 |
+| 加待办 | 跳日程页 + 自动填「跟进 某某（班级）」+ 光标落进去 + 提示「回车就存」 |
+| 复制学号 | 走原生剪贴板 |
+
+**两个 Telephony / Clipboard 的坑**（WebView 通用）：
+
+1. `location.href = 'tel:…'` 在 WebView 里多数不触发 `shouldOverrideUrlLoading`，页面只闪一下。
+   壳里加了 `dial(phone)` 走 `ACTION_DIAL`，前端优先用它。
+2. `navigator.clipboard.writeText` 在 WebView 里常被拒（非安全源 / 无手势），
+   退到 `execCommand` 也常返回 false —— 就是「弹窗复制失败」。壳里加了 `copyText(text)`
+   走 `ClipboardManager`，`copyPlain` 优先调它，同时 `bridge.js` 把 `navigator.clipboard`
+   也重定向到原生（覆盖 `Navigator.prototype`，实例上改不动）。
+
+**详情页不再做减法**：字段分组原来把「联系电话 / 宿舍 / 班级」都跳过了，
+学生留两个号、号码过期时根本没法核对。现在除姓名（顶上大字）和备注（独立输入框）
+外全部按原字段列出，每行右侧带动作图标：
+
+- 电话类 → 拨号（蓝色）
+- 宿舍 → 跳那间房（蓝色）
+- 班级 → 回名单筛这一班（蓝色）
+- 其余 → 复制（灰色）
+
+英雄区的学号、班级也各自可点（复制 / 筛选）。「编辑档案」弹窗里的「悬停可看名称」
+替换成「长按」（手机上不存在悬停）。
 
 **列表看什么**：右侧原来是「4.00 绩点 + 箭头」——绩点四舍五入后几乎全是 4.00，箭头又白占 18px，合起来只挤掉姓名和宿舍的位置。现在换成**加权平均成绩**（主）+ **排名**（次），绩点收进详情页折叠区。行高 60 → 56，一屏从 7 行到 10 行；箭头去掉，可点性靠按压反馈。
 

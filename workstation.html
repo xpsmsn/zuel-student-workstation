@@ -4093,6 +4093,17 @@ function openLinkExternal(url){
 /* 剪贴板：tauri.localhost 不算安全源时 navigator.clipboard 可能不可用 → execCommand 兜底 */
 function copyPlain(text, okMsg){
   const done = ()=>toast(okMsg || '已复制到剪贴板');
+  /* 安卓壳：直接问系统要剪贴板。
+     WebView 里 navigator.clipboard 经常被拒（页面不是安全源 / 没有用户手势），
+     退到 execCommand 又常返回 false —— 表现就是「弹窗复制失败」。
+     壳里提供了原生方法时优先用它，桌面端没有这个方法，走下面的原逻辑。 */
+  try{
+    const N = window.AndroidNative;
+    if(N && typeof N.copyText === 'function'){
+      const r = JSON.parse(N.copyText(String(text == null ? '' : text)) || '{}');
+      if(r && r.ok){ done(); return; }
+    }
+  }catch(e){}
   try{
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(done, ()=>copyPlainFallback(text, done));
