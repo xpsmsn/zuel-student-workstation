@@ -470,10 +470,7 @@ thead th{
   background:var(--hover);text-align:left;padding:10px 13px;font-weight:600;
   color:var(--text-2);font-size:var(--fs-xs);border-bottom:1px solid var(--line);
   white-space:nowrap;position:sticky;top:0;
-  /* v2.8.2：sticky 停在 #mainArea 的内容区顶（94px + padding 24px），
-     上面那 24px 的 padding 区不裁切内容，会露出上一行的半截。
-     用一条向上的背景色盖住它 —— 比改 #mainArea 的 padding 安全（那会影响所有页面）。 */
-  z-index:2; box-shadow:0 -32px 0 0 var(--bg);
+  z-index:2;
 }
 /* 可排序表头：点一下降序、再点升序（成绩列即"从高到低 / 从低到高"） */
 thead th.sortable{cursor:pointer;user-select:none}
@@ -2156,7 +2153,8 @@ input::placeholder,textarea::placeholder{color:var(--text-muted)}
    结果 1920 屏上两侧各空 300px，辅导员反馈「大屏上两侧有很多空白，比较浪费」。
    表格页（学生列表、评选）本来就靠横向滚动，不该再套一层宽度上限。
    窄屏由下面的 media 查询收窄。 */
-@media (max-width:900px){ #mainArea{padding:var(--space-md)} }
+/* v2.8.2：窄屏同样把 padding-top 让给 ::before，否则表头又会露出上一行 */
+@media (max-width:900px){ #mainArea{padding:0 var(--space-md) var(--space-md)} #mainArea::before{height:var(--space-md)} }
 .page-title{margin:var(--space-lg) 0 var(--space-md)}
 .card{margin-bottom:var(--space-lg)}
 .card-body{padding:var(--space-md)}
