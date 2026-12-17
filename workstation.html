@@ -14145,6 +14145,55 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     else if(!e.shiftKey && cur === last){ e.preventDefault(); first.focus(); }
   }, true);
 
+  /* ======== v2.8.3 · 桌面端快捷键 ========
+     辅导员一天开 8 小时，最烦的是「为了点一下，手从键盘挪到鼠标」。
+     这里只做三件最高频的事：
+       · Ctrl+F / Ctrl+K  聚焦搜索（当前页没有搜索框就跳列表页）
+       · Ctrl+1~8         直接切页面（顺序与侧栏一致）
+       · Esc              清空搜索（光标在搜索框里时）
+     弹层打开时一律让路 —— 那边有自己的焦点陷阱（Tab 循环 + Esc 关闭），
+     两边都抢 Esc 会关错东西。 */
+  const NAV_HOTKEYS = [
+    gotoDashboard, () => gotoList({}), gotoDorm, gotoCal,
+    gotoPlanner, gotoAward, gotoProfile, gotoSettings
+  ];
+  function focusSearchBox(){
+    function tryFocus(){
+      const el = document.querySelector('#mainArea .fsearch')
+              || document.querySelector('#mainArea .finput');
+      if(!el) return false;
+      el.focus();
+      if(typeof el.select === 'function') el.select();
+      return true;
+    }
+    if(tryFocus()) return;
+    gotoList({});                 // 当前页没有搜索框（如总览）→ 先跳列表页
+    setTimeout(tryFocus, 80);     // 等那一帧渲染完再聚焦
+  }
+  document.addEventListener('keydown', function(e){
+    if(document.querySelector('#modalRoot .modal, #confirmRoot .modal')) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    const k = (e.key || '').toLowerCase();
+    if(ctrl && (k === 'f' || k === 'k')){
+      e.preventDefault();
+      focusSearchBox();
+      return;
+    }
+    if(ctrl && /^[1-8]$/.test(e.key)){
+      const fn = NAV_HOTKEYS[Number(e.key) - 1];
+      if(fn){ e.preventDefault(); fn(); }
+      return;
+    }
+    if(e.key === 'Escape'){
+      const el = document.activeElement;
+      if(el && el.classList && el.classList.contains('fsearch') && el.value){
+        e.preventDefault();
+        el.value = '';          // quickSearch 只认传进来的值，输入框得自己清
+        quickSearch('');
+      }
+    }
+  });
+
   /* ---------- 观察重绘：视图切换、侧栏重排、对话框开关都走这里 ---------- */
   var mo = new MutationObserver(function(muts){
     for(var i = 0; i < muts.length; i++){
