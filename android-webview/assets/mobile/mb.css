@@ -798,6 +798,30 @@ html.mb[data-theme="dark"] .mb-mask { background: rgba(0, 0, 0, .55); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mb-link .go { flex: none; color: var(--m-t4); display: flex; }
+/* 校历页顶部的周次核对条：一句话说清「现在第几周 / 共几周 / 哪天开学」，
+   右边就是校准入口 —— 不用再退回设置里找 */
+.mb-calwk {
+  display: flex; align-items: center; gap: 12px;
+  margin: 0 0 10px; padding: 14px 16px;
+  background: var(--m-surface);
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-r3);
+}
+.mb-calwk-tx { flex: 1; min-width: 0; }
+.mb-calwk-n {
+  font-size: 19px; font-weight: 700; color: var(--m-t1);
+  letter-spacing: -.2px; line-height: 1.25;
+}
+.mb-calwk-d {
+  font-size: 12px; color: var(--m-t3); margin-top: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mb-calwk-hint {
+  margin: -4px 2px 12px; font-size: 12px; line-height: 1.6; color: var(--m-t3);
+}
+.mb-btn.sm { height: 34px; padding: 0 14px; font-size: 13px; font-weight: 500; }
+.mb-calwk .mb-btn.sm { color: var(--m-acc); background: var(--m-acc-soft); }
+
 /* 设置页每行右侧的「当前值」（第 17 周 / 18 个 / 1 条）：
    标题说明留给左边，值右对齐、等宽数字，扫一眼就知道现在是几 */
 .mb-setv {
@@ -975,7 +999,12 @@ html.mb .mb-page-body .dash-card .card-body { min-height: 0; }
 html.mb .mb-page-body .info-grid { grid-template-columns: 1fr !important; }
 
 /* 页面自带的弹窗 → 手机上统一变底部抽屉 */
-html.mb .mask { align-items: flex-end; padding: 0; }
+html.mb .mask {
+  align-items: flex-end; padding: 0;
+  /* headless / 部分 WebView 里 backdrop-filter 会把整层渲染成白雾，弹窗浮不起来 */
+  backdrop-filter: none;
+  background: rgba(16, 24, 40, .46);
+}
 html.mb .modal {
   width: 100%;
   max-width: 100%;

@@ -279,6 +279,7 @@
     ['鼠标停在', '手指按住'],
     ['移开继续', '松手继续'],
     ['📅 ', ''], ['⏰ ', ''],
+    
     ['打开文件夹', '打开下载目录'],
     ['「下载」文件夹', '「下载」目录'],
     ['打开备份文件夹', '打开备份目录'],
@@ -1672,7 +1673,7 @@
 
   var navCat = '';
   /* 版本号：改 build.sh 的 versionName 时同步这里（WebView 拿不到 APK 的版本信息） */
-  var APP_VER = '2.4.5';
+  var APP_VER = '2.4.6';
 
   MB.headLibrary = function () {
     if (searchOpen) {
@@ -1862,6 +1863,9 @@
     h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">手机</span></div><div class="mb-list">' +
       rowAnd('scan', 'scan', '扫码同步', '扫电脑上的二维码，把最新名单取过来') +
       rowAnd('remind-open', 'bell', '每日提醒', S.remindOn ? ('每天 ' + (S.remindTime || '08:00') + ' 提醒') : '关着 · 到点弹通知') +
+      /* 应用锁原来在「系统设置 → 手机上的常驻」那张卡里。2.4.5 整卡删掉（托盘/自启
+         手机上没有），但「用系统指纹解锁」是真功能，跟着挪到手机组，别丢。 */
+      rowAnd('device-unlock', 'lock', '应用锁', '用手机的指纹 / 面容，不用另记密码') +
       rowAnd('share', 'share', '分享导出的文件', window.__lastSaved || '先导出一份名单') +
       rowAnd('app-settings', 'shield', '系统权限', '相机 / 通知 / 电池') +
       '</div></div>';
@@ -2229,6 +2233,13 @@
   API.decoratePage = function () {
     var body = $('mbPageBody');
     if (!body) { decorated = false; return; }
+    /* 校历页：图上面加一条当前周次 + 校准入口 */
+    if (MB.pushed && /校历/.test(MB.pushed.title || '')) {
+      hookCalib();
+      try { styleCalPage(); } catch (e) { console.warn('[and] cal', e); }
+      decorated = true;
+      return;
+    }
     /* 系统设置整页换成分组列表（桌面版 4.3 屏 → 1.3 屏） */
     if (MB.pushed && /系统设置/.test(MB.pushed.title || '')) {
       hookSettings();
@@ -2255,6 +2266,60 @@
     }
   };
 
+  /* ---------------------------------------------------------------- 校历页：把周次核对搬过来
+     用户的原话是「我一般是开着校历核对周次的」。原来校历页只有两张图，
+     发现周次不对得退回「我的 → 系统设置 → 校准周次」，等于看到问题的地方
+     没有解决问题的入口。现在当前周次直接写在校历图上面，旁边就是「校准」。 */
+  function calWeekHTML() {
+    var sem = (S && S.semester) || {};
+    var w = null;
+    try { w = semesterWeek(); } catch (e) { console.warn(e); }
+    var wk = w ? (w.raw < 1 ? '未开学' : (w.raw > w.weeks ? '假期中' : '第 ' + w.raw + ' 周')) : '未设置';
+    var weeks = w ? w.weeks : (Number(sem.weeks) || 18);
+    var startTxt = sem.start ? sem.start.replace(/-/g, '/') + ' 开始' : '还没设开学日';
+    var inTerm = w && w.raw >= 1 && w.raw <= w.weeks;
+    return '<div class="mb-calwk" data-mbcal="1">' +
+        '<div class="mb-calwk-tx">' +
+          '<div class="mb-calwk-n">' + esc(wk) + '</div>' +
+          '<div class="mb-calwk-d">共 ' + weeks + ' 周 · ' + esc(startTxt) + '</div>' +
+        '</div>' +
+        '<button class="mb-btn sm" data-set="calib">校准</button>' +
+      '</div>' +
+      (inTerm ? '' :
+        '<div class="mb-calwk-hint" data-mbcal="1">周次和校历对不上就点「校准」，把今天定为第几周，之后自动接着数。</div>');
+  }
+
+  function styleCalPage() {
+    var ma = document.getElementById('mainArea');
+    if (!ma) return false;
+    var prev = ma.querySelectorAll('[data-mbcal]');
+    for (var i = 0; i < prev.length; i++) {
+      if (prev[i].parentNode) prev[i].parentNode.removeChild(prev[i]);
+    }
+    var head = ma.querySelector('.page-head');
+    if (head) head.insertAdjacentHTML('afterend', calWeekHTML());
+    else ma.insertAdjacentHTML('afterbegin', calWeekHTML());
+    return true;
+  }
+  API.styleCalPage = styleCalPage;
+
+  /* 校准保存后：桌面只刷顶栏周次，不会重画校历页 —— 这里补一次 */
+  function hookCalib() {
+    if (typeof window.saveWeekCalib !== 'function' || window.saveWeekCalib.__mbWrapped) return;
+    var orig = window.saveWeekCalib;
+    var wrapped = function () {
+      var r = orig.apply(this, arguments);
+      setTimeout(function () {
+        var t = (MB.pushed && MB.pushed.title) || '';
+        if (/校历/.test(t)) styleCalPage();
+        if (/系统设置/.test(t)) styleSettingsPage();
+      }, 80);
+      return r;
+    };
+    wrapped.__mbWrapped = true;
+    window.saveWeekCalib = wrapped;
+  }
+
   /* ---------------------------------------------------------------- 系统设置页重做
      桌面版是 5 张卡：外观 / 常驻与开机启动 / 学期与周次 / 数据管理 / 关于。
      「数据管理」里 7 个 op 方块 —— 桌面一排 6 个正好，手机一列就是每个 112px 高，
@@ -2265,7 +2330,7 @@
        ③ 说明文字是写给第一次用的人看的字典 —— 用过一次就是噪音
      这里换成分组列表：32px 图标 + 标题 + 一行值，行高 56。桌面端一行不动。 */
 
-  var SET_VER = '2.4.5';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
+  var SET_VER = '2.4.6';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
 
   function setRow(o) {
     var act = o.act ? ' data-set="' + o.act + '"' : '';
@@ -2299,7 +2364,6 @@
       setSeg() +
 
       '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">学期</span></div><div class="mb-list">' +
-      setRow({ icon: 'calendar', t: '今天是第几周', d: '共 ' + weeks + ' 周 · 点一下可校准', v: wk, act: 'week-now' }) +
       '<div class="mb-link"><div class="mb-av sm t1" style="background:var(--m-surface-2);color:var(--m-t2)">' +
         MB.ico('calendar', 17) + '</div>' +
         '<div class="tx"><b>第 1 周开始日</b><small>自动对齐到周日</small></div>' +
@@ -2409,6 +2473,15 @@
     var el = e.target && e.target.closest ? e.target.closest('[data-set]') : null;
     if (!el) return;
     var a = el.getAttribute('data-set');
+    if (a === 'calib') {
+      try { window.openWeekCalibrate(); } catch (err) { toast('校准窗口打不开'); return; }
+      /* 弹窗是桌面 HTML 塞进 .modal 的，文案替换（侧栏→列表上方那套）不会自动跑 */
+      setTimeout(function () {
+        var mo = document.querySelector('.modal');
+        if (mo && API.fixCopy) { try { API.fixCopy(mo); } catch (e) { console.warn(e); } }
+      }, 60);
+      return;
+    }
     if (a === 'week-now') { try { window.openWeekCalibrate(); } catch (err) { toast('校准窗口打不开'); } return; }
     if (a === 'weeks') {
       askNumber('本学期总周数', Number((S.semester || {}).weeks) || 18, '多数学校 18～20 周，寒暑假另算',
