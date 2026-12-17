@@ -70,7 +70,6 @@ public class ShareProvider extends ContentProvider {
         if (k.endsWith(".pdf")) return "application/pdf";
         if (k.endsWith(".txt")) return "text/plain";
         if (k.endsWith(".html") || k.endsWith(".htm")) return "text/html";
-        if (k.endsWith(".png")) return "image/png";
         return "image/jpeg";
     }
 

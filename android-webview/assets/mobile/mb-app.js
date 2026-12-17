@@ -1672,7 +1672,7 @@
 
   var navCat = '';
   /* 版本号：改 build.sh 的 versionName 时同步这里（WebView 拿不到 APK 的版本信息） */
-  var APP_VER = '2.4.4';
+  var APP_VER = '2.4.5';
 
   MB.headLibrary = function () {
     if (searchOpen) {
@@ -2229,6 +2229,12 @@
   API.decoratePage = function () {
     var body = $('mbPageBody');
     if (!body) { decorated = false; return; }
+    /* 系统设置整页换成分组列表（桌面版 4.3 屏 → 1.3 屏） */
+    if (MB.pushed && /系统设置/.test(MB.pushed.title || '')) {
+      hookSettings();
+      decorated = true;
+      try { styleSettingsPage(); return; } catch (e) { console.warn('[and] settings', e); }
+    }
     try { dressTitles(body); } catch (e) { console.warn('[and] titles', e); }
     try { dropDupTitle(body); } catch (e) { console.warn('[and] title', e); }
     try { dropDupPreview(body); } catch (e) { console.warn('[and] preview', e); }
@@ -2248,6 +2254,207 @@
       if (/顶部金句自动轮换/.test(rows[j].textContent)) rows[j].style.display = 'none';
     }
   };
+
+  /* ---------------------------------------------------------------- 系统设置页重做
+     桌面版是 5 张卡：外观 / 常驻与开机启动 / 学期与周次 / 数据管理 / 关于。
+     「数据管理」里 7 个 op 方块 —— 桌面一排 6 个正好，手机一列就是每个 112px 高，
+     整页 3429px ≈ 4.3 屏。三个问题：
+       ① 桌面专属的东西还在：托盘常驻、开机自启、数据固化、应用二维码
+          （手机上扫自己的码没有意义）
+       ② 方块排版在窄屏退化成「一屏一个大方块」，而同样的动作在「我的」页只要 56px 一行
+       ③ 说明文字是写给第一次用的人看的字典 —— 用过一次就是噪音
+     这里换成分组列表：32px 图标 + 标题 + 一行值，行高 56。桌面端一行不动。 */
+
+  var SET_VER = '2.4.5';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
+
+  function setRow(o) {
+    var act = o.act ? ' data-set="' + o.act + '"' : '';
+    return '<div class="mb-link"' + act + '>' +
+      '<div class="mb-av sm t1" style="background:var(--m-surface-2);color:var(--m-t2)">' +
+      MB.ico(o.icon, 17) + '</div>' +
+      '<div class="tx"><b>' + o.t + '</b>' + (o.d ? '<small>' + o.d + '</small>' : '') + '</div>' +
+      (o.v ? '<span class="mb-setv">' + o.v + '</span>' : '') +
+      (o.act ? '<span class="go">' + MB.ico('chev', 18) + '</span>' : '') + '</div>';
+  }
+
+  function setSeg() {
+    var list = [['light', 'sun', '明亮'], ['dark', 'moon', '暗黑'], ['eye', 'eye', '护眼']];
+    return '<div class="mb-seg">' + list.map(function (x) {
+      return '<button class="' + ((S.theme || 'light') === x[0] ? 'on' : '') + '" data-act="theme" data-t="' + x[0] + '">' +
+        '<span style="display:inline-flex;align-items:center;gap:5px">' + MB.ico(x[1], 15) + esc(x[2]) + '</span></button>';
+    }).join('') + '</div>';
+  }
+
+  function setHTML() {
+    var sem = (S && S.semester) || {};
+    var w = null;
+    try { w = semesterWeek(); } catch (e) { console.warn(e); }
+    var wk = w ? (w.raw < 1 ? '未开学' : (w.raw > w.weeks ? '假期中' : '第 ' + w.raw + ' 周')) : '未设置';
+    var weeks = Number(sem.weeks) || 18;
+    var nImp = (S.importHistory || []).length;
+    var nBat = (S.batches || []).length;
+    var remind = S.backupRemindEnabled !== false;
+
+    return '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">外观</span></div></div>' +
+      setSeg() +
+
+      '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">学期</span></div><div class="mb-list">' +
+      setRow({ icon: 'calendar', t: '今天是第几周', d: '共 ' + weeks + ' 周 · 点一下可校准', v: wk, act: 'week-now' }) +
+      '<div class="mb-link"><div class="mb-av sm t1" style="background:var(--m-surface-2);color:var(--m-t2)">' +
+        MB.ico('calendar', 17) + '</div>' +
+        '<div class="tx"><b>第 1 周开始日</b><small>自动对齐到周日</small></div>' +
+        '<input class="mb-input" type="date" id="mbSemStart" value="' + esc(sem.start || '') + '" style="width:138px;padding:0 6px">' +
+        '</div>' +
+      setRow({ icon: 'grid', t: '本学期总周数', d: '', v: weeks + ' 周', act: 'weeks' }) +
+      setRow({ icon: 'doc', t: '学期名称', d: '', v: esc(sem.name || '未填'), act: 'semname' }) +
+      '</div></div>' +
+
+      '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">数据</span></div><div class="mb-list">' +
+      setRow({ icon: 'upload', t: '导入学生', d: 'Excel / CSV 名册', act: 'import' }) +
+      setRow({ icon: 'doc', t: '导入前准备', d: '不知道从哪导 · 空白模板', act: 'import-help' }) +
+      setRow({ icon: 'shield', t: '备份与恢复', d: '导出 .json · 还原 · 备份清单', act: 'backup' }) +
+      setRow({ icon: 'download', t: '导出名单', d: 'Excel，默认导全部', act: 'export' }) +
+      setRow({ icon: 'doc', t: '导入历史', d: '可回退到导入前', v: nImp + ' 条', act: 'importhist' }) +
+      setRow({ icon: 'batch', t: '批次管理', d: '', v: nBat + ' 个', act: 'batch' }) +
+      '<div class="mb-link"><div class="mb-av sm t1" style="background:var(--m-surface-2);color:var(--m-t2)">' +
+        MB.ico('bell', 17) + '</div>' +
+        '<div class="tx"><b>导入后提醒我备份</b><small>' + (remind ? '最多每 7 天一次' : '已关，不再弹窗') + '</small></div>' +
+        '<button class="mb-switch ' + (remind ? 'on' : '') + '" data-set="remind-backup" role="switch" ' +
+        'aria-checked="' + (remind ? 'true' : 'false') + '"><i></i></button></div>' +
+      '</div></div>' +
+
+      '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">关于</span></div><div class="mb-list">' +
+      setRow({ icon: 'info', t: '版本', d: '', v: '手机端 ' + SET_VER }) +
+      setRow({ icon: 'link', t: '开源仓库', d: '', v: 'GitHub', act: 'repo' }) +
+      setRow({ icon: 'me', t: '作者', d: '', v: '吴章凡' }) +
+      '</div>' +
+      '<div class="mb-note">数据只存在这台手机上，不上传。卸载或清除数据会丢，换机前先备份。</div>' +
+      '</div>';
+  }
+
+  /* 设置页是桌面 HTML，任何一次 renderSettings() 都会把我们的列表冲掉
+     （改日期、改周数都会触发）。这里包一层：桌面渲染完立刻换成列表，
+     用户看到的是同一帧，不会闪。 */
+  function hookSettings() {
+    if (typeof window.renderSettings !== 'function' || window.renderSettings.__mbWrapped) return;
+    var orig = window.renderSettings;
+    var wrapped = function () {
+      var r = orig.apply(this, arguments);
+      if (MB.pushed && /系统设置/.test(MB.pushed.title || '')) styleSettingsPage();
+      return r;
+    };
+    wrapped.__mbWrapped = true;
+    window.renderSettings = wrapped;
+  }
+
+  function styleSettingsPage() {
+    var ma = document.getElementById('mainArea');
+    if (!ma) return false;
+    ma.innerHTML = setHTML();
+    var inp = document.getElementById('mbSemStart');
+    if (inp) {
+      inp.addEventListener('change', function () {
+        try { window.syncFirstWeekStart(inp.value); } catch (e) { console.warn(e); toast('日期没存上'); }
+      });
+    }
+    return true;
+  }
+  API.styleSettingsPage = styleSettingsPage;
+
+  /* 数字 / 文本输入用一个弹层解决，不用 window.prompt（WebView 里常被拦） */
+  function askNumber(title, cur, unit, onOk) {
+    var opts = [16, 17, 18, 19, 20, 21, 22];
+    var body = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">' +
+      opts.map(function (n) {
+        return '<button class="mb-btn' + (n === cur ? ' on' : '') + '" data-n="' + n + '" ' +
+          'style="height:44px;' + (n === cur ? 'background:var(--m-acc);color:#fff;border-color:var(--m-acc)' : '') + '">' +
+          n + '</button>';
+      }).join('') + '</div>' +
+      '<div class="mb-note">' + esc(unit) + '</div>';
+    openSheet(title, body, function (host) {
+      host.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-n]');
+        if (!b) return;
+        closeSheet();
+        onOk(Number(b.getAttribute('data-n')));
+      });
+    });
+  }
+
+  function askText(title, cur, placeholder, onOk) {
+    var body = '<input class="mb-input" id="mbTxt" style="width:100%;height:44px" value="' + esc(cur) + '" ' +
+      'placeholder="' + esc(placeholder) + '">' +
+      '<div class="mb-sheet-f" style="margin-top:14px"><button class="mb-btn block" id="mbTxtOk">保存</button></div>';
+    openSheet(title, body, function (host) {
+      var inp = host.querySelector('#mbTxt');
+      if (inp) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 80);
+      host.addEventListener('click', function (e) {
+        if (!e.target.closest('#mbTxtOk')) return;
+        var v = (inp && inp.value.trim()) || '';
+        if (!v) { toast('别留空'); return; }
+        closeSheet();
+        onOk(v);
+      });
+    });
+  }
+
+  function saveSem(patch) {
+    S.semester = Object.assign({ name: '', start: '', weeks: 18 }, S.semester || {}, patch);
+    try { save(); } catch (e) { console.warn(e); }
+    try { window.renderTopbarWeek && window.renderTopbarWeek(); } catch (e) {}
+    styleSettingsPage();
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-set]') : null;
+    if (!el) return;
+    var a = el.getAttribute('data-set');
+    if (a === 'week-now') { try { window.openWeekCalibrate(); } catch (err) { toast('校准窗口打不开'); } return; }
+    if (a === 'weeks') {
+      askNumber('本学期总周数', Number((S.semester || {}).weeks) || 18, '多数学校 18～20 周，寒暑假另算',
+        function (n) { saveSem({ weeks: n }); toast('已设为 ' + n + ' 周'); });
+      return;
+    }
+    if (a === 'semname') {
+      askText('学期名称', (S.semester || {}).name || '', '如：2026-2027 学年第一学期',
+        function (v) { saveSem({ name: v }); toast('学期名称已改'); });
+      return;
+    }
+    if (a === 'import') { try { window.openImport(); } catch (err) { toast('导入打不开'); } return; }
+    if (a === 'import-help') {
+      openSheet('导入前准备', '<div class="mb-list" style="margin:0">' +
+        '<div class="mb-act" data-help="guide"><span>先看导入指引</span><span class="sub">从教务系统导出名单的步骤</span></div>' +
+        '<div class="mb-act" data-help="tpl"><span>下载空白模板</span><span class="sub">没有现成的表就填这张</span></div>' +
+        '</div>', function (host) {
+        host.addEventListener('click', function (ev) {
+          var r = ev.target.closest('[data-help]');
+          if (!r) return;
+          closeSheet();
+          setTimeout(function () {
+            try {
+              if (r.getAttribute('data-help') === 'guide') window.gotoGuide();
+              else window.downloadBlankTemplate();
+            } catch (err) { toast('打不开'); }
+          }, 80);
+        });
+      });
+      return;
+    }
+    if (a === 'backup') { try { window.openBackupRestore(); } catch (err) { toast('备份打不开'); } return; }
+    if (a === 'export') { try { window.exportStudentsExcel(); } catch (err) { toast('导出失败'); } return; }
+    if (a === 'importhist') { API.openPage('importlog'); return; }
+    if (a === 'batch') { try { window.openBatchManager(); } catch (err) { toast('打不开'); } return; }
+    if (a === 'remind-backup') {
+      try { window.toggleBackupRemind(); } catch (err) {}
+      styleSettingsPage();
+      return;
+    }
+    if (a === 'repo') {
+      try { window.openLinkExternal('https://github.com/xpsmsn/zuel-student-workstation'); }
+      catch (err) { toast('链接打不开'); }
+      return;
+    }
+  });
 
   /* ---------------------------------------------------------------- 主题跟随系统 */
   function followOn() { return !!(S && S.followSystem); }

@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.app.KeyguardManager;
-import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
@@ -13,7 +12,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.database.Cursor;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Shader;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -35,10 +39,12 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -69,8 +75,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1001;
     private static final int REQ_WRITE = 1002;
     private static final int REQ_CAMERA = 1003;
-    private static final int REQ_NOTIF = 1004;
-    private static final int REQ_LOCK = 1005;
+    private static final int REQ_LOCK = 1004;
 
     private WebView web;
     private FrameLayout root;
@@ -85,6 +90,8 @@ public class MainActivity extends Activity {
     private Uri captureUri;
     private PermissionRequest pendingPerm;
     private long lastBackAt = 0L;
+    /* 返回判断是异步的：上一下还没回来，新的一下先忽略，防止连按穿透 */
+    private boolean backInFlight = false;
     /* 桌面快捷方式 / 通知点进来时带的一个动作名，页面启动后取走 */
     private String pendingAction = "";
 
@@ -486,9 +493,12 @@ public class MainActivity extends Activity {
             finish();
             return;
         }
+        if (backInFlight) return;
+        backInFlight = true;
         web.evaluateJavascript(BACK_JS, new ValueCallback<String>() {
             @Override
             public void onReceiveValue(String value) {
+                backInFlight = false;
                 if ("true".equals(value)) return;          // 页面已经关掉了一层
                 if (web != null && web.canGoBack()) {
                     web.goBack();
@@ -516,29 +526,61 @@ public class MainActivity extends Activity {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
+    /* 系统当前是否深色模式：启动页图片与冷启动背景都按它选 */
+    private boolean isDarkSystem() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     private View buildSplash() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(Color.parseColor("#1E5A63"));
-
-        TextView title = new TextView(this);
-        title.setText("鹿晓南工作台");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(21);
-        title.setGravity(Gravity.CENTER);
-        box.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText("正在启动…");
-        sub.setTextColor(Color.parseColor("#BCD3D5"));
-        sub.setTextSize(13);
-        sub.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(12);
-        box.addView(sub, lp);
+        boolean dark = isDarkSystem();
+        FrameLayout box = new FrameLayout(this);
+        /* 第一层：多段渐变背景，色标取自图片边缘，FIT_CENTER 留边时与图片浑然一体 */
+        box.addView(new SplashBgView(this, dark ? SPLASH_DARK_COLORS : SPLASH_LIGHT_COLORS,
+                SPLASH_POSITIONS), new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        /* 第二层：整图完整显示，不裁剪不拉伸变形 */
+        ImageView img = new ImageView(this);
+        img.setImageResource(dark ? R.drawable.splash_dark : R.drawable.splash_light);
+        img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        img.setAdjustViewBounds(true);
+        box.addView(img, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         return box;
+    }
+
+    /* 渐变位置（按高度比例）：对照两张图左边缘的真实采样 */
+    private static final float[] SPLASH_POSITIONS =
+            {0f, 0.20f, 0.35f, 0.50f, 0.65f, 0.80f, 0.90f, 1f};
+    /* 浅色边缘：近白冷色一路过渡到浅蓝 */
+    private static final int[] SPLASH_LIGHT_COLORS = {
+            0xFFF2F7FE, 0xFFF6F8FD, 0xFFE8F0FB, 0xFFE9F0FB,
+            0xFFE0EEFC, 0xFFD4E6FB, 0xFFC9DFFB, 0xFFC0DCFD
+    };
+    /* 深色边缘：深蓝黑 → 中部亮蓝光带 → 底部深蓝 */
+    private static final int[] SPLASH_DARK_COLORS = {
+            0xFF08122C, 0xFF0F1A3B, 0xFF162C60, 0xFF1C4087,
+            0xFF4E86D2, 0xFF162E67, 0xFF0E1F4E, 0xFF102960
+    };
+
+    /** 启动页留边背景：按图片边缘色标绘制纵向多段渐变 */
+    private static class SplashBgView extends View {
+        private final Paint paint = new Paint();
+        private final int[] colors;
+        private final float[] positions;
+
+        SplashBgView(Context ctx, int[] colors, float[] positions) {
+            super(ctx);
+            this.colors = colors;
+            this.positions = positions;
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            paint.setShader(new LinearGradient(
+                    0f, 0f, 0f, getHeight(), colors, positions, Shader.TileMode.CLAMP));
+            canvas.drawRect(0f, 0f, getWidth(), getHeight(), paint);
+        }
     }
 
     private void hideSplashDelayed() {
@@ -723,6 +765,37 @@ public class MainActivity extends Activity {
                     if (f.exists()) f.delete();
                     return okNull();
                 }
+                /* 桌面端专有概念：安卓没有托盘 / 开机自启，礼貌忽略，不报错 */
+                if ("set_tray_minimize".equals(cmd) || "hide_to_tray".equals(cmd)
+                        || "set_autostart".equals(cmd)) {
+                    return okNull();
+                }
+                if ("is_autostart".equals(cmd)) return "{\"ok\":true,\"v\":false}";
+                /* 把字节文件落盘到下载目录，返回可直接打开的 content uri */
+                if ("save_to_downloads".equals(cmd)) {
+                    String fname = sanitize(a.optString("name"));
+                    JSONArray arr = a.optJSONArray("data");
+                    if (arr == null) return err("缺少文件内容");
+                    byte[] bytes = new byte[arr.length()];
+                    for (int i = 0; i < arr.length(); i++) bytes[i] = (byte) arr.getInt(i);
+                    JSONObject saved = saveFile(fname, mimeOf(fname), bytes);
+                    return ok(saved.getString("uri"));
+                }
+                if ("open_local_file".equals(cmd)) {
+                    String p = a.optString("path", "").trim();
+                    if (p.isEmpty()) return err("缺少文件路径");
+                    Uri u = (p.startsWith("content://") || p.startsWith("file://"))
+                            ? Uri.parse(p) : Uri.fromFile(new File(p));
+                    Intent it = new Intent(Intent.ACTION_VIEW);
+                    it.setDataAndType(u, mimeOf(p));
+                    it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try {
+                        startActivity(it);
+                        return okNull();
+                    } catch (Exception e) {
+                        return err("没有能打开这个文件的应用");
+                    }
+                }
                 return err("未知命令：" + cmd);
             } catch (Exception e) {
                 return err(e.getMessage() == null ? e.toString() : e.getMessage());
@@ -747,7 +820,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        /* ---------------- 手机原生化（2.1）：通知 / 分享 / 系统主题 / 快捷方式 ---------------- */
+        /* ---------------- 手机原生化（2.1）：分享 / 系统主题 / 快捷方式 ---------------- */
 
         /** 系统当前是深色还是浅色（跟随系统用）。 */
         @JavascriptInterface
@@ -791,44 +864,6 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "{\"ok\":false,\"e\":\"" + esc(e.getMessage()) + "\"}";
             }
-        }
-
-        /** 每日提醒：hour/minute 为本地时间，重复由系统按天触发。 */
-        @JavascriptInterface
-        public String scheduleReminder(int id, int hour, int minute, String title, String text) {
-            try {
-                ReminderReceiver.schedule(MainActivity.this, id <= 0 ? 1 : id, hour, minute, title, text);
-                return "{\"ok\":true}";
-            } catch (Exception e) {
-                return "{\"ok\":false,\"e\":\"" + esc(e.getMessage()) + "\"}";
-            }
-        }
-
-        @JavascriptInterface
-        public void cancelReminder(int id) {
-            ReminderReceiver.cancel(MainActivity.this, id <= 0 ? 1 : id);
-        }
-
-        /** 通知权限（Android 13+ 需要运行时申请）。 */
-        @JavascriptInterface
-        public String notifGranted() {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return "1";
-            return checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED ? "1" : "0";
-        }
-
-        @JavascriptInterface
-        public void requestNotifPermission() {
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                            && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
-                    } else {
-                        notifyJs("window.__onNotifPerm", true);
-                    }
-                }
-            });
         }
 
         /** 应用锁：优先用系统生物识别 / 锁屏密码（不引入任何依赖库）。 */
@@ -1035,9 +1070,21 @@ public class MainActivity extends Activity {
                     if (os != null) {
                         os.write(bytes);
                         os.close();
+                        /* 同名时系统会自动改名（foo (1).xlsx），查回真实名称：
+                           否则结果条显示旧名，「分享」按旧名也会找不到文件 */
+                        String realName = fname;
+                        Cursor qc = getContentResolver().query(out,
+                                new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null);
+                        if (qc != null) {
+                            if (qc.moveToFirst()) {
+                                String v = qc.getString(0);
+                                if (v != null && !v.isEmpty()) realName = v;
+                            }
+                            qc.close();
+                        }
                         o.put("ok", true);
-                        o.put("name", fname);
-                        o.put("path", "下载/鹿晓南工作台/" + fname);
+                        o.put("name", realName);
+                        o.put("path", "下载/鹿晓南工作台/" + realName);
                         o.put("uri", out.toString());
                         o.put("mime", mime);
                         o.put("shared", true);

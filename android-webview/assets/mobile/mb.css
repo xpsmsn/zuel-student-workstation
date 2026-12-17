@@ -798,6 +798,18 @@ html.mb[data-theme="dark"] .mb-mask { background: rgba(0, 0, 0, .55); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mb-link .go { flex: none; color: var(--m-t4); display: flex; }
+/* 设置页每行右侧的「当前值」（第 17 周 / 18 个 / 1 条）：
+   标题说明留给左边，值右对齐、等宽数字，扫一眼就知道现在是几 */
+.mb-setv {
+  margin-left: auto; flex: none; max-width: 46%;
+  font-size: 13px; color: var(--m-t3);
+  text-align: right; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.mb-link .mb-input, .mb-link .mb-switch { margin-left: auto; flex: none; }
+/* 设置页第一块是主题分段，上面没有分组标题，补一点上边距 */
+.mb-page-body > #mainArea > .mb-seg:first-child { margin-top: 4px; }
 
 /* ---------- 我的 ---------- */
 .mb-hero {
