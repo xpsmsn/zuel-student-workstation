@@ -18,7 +18,7 @@ ArkUI-X 的 iOS/安卓包里唯一的大件是引擎 `libarkui_android.so`：**1
 ## 目录
 
 ```
-AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.4.7/2004007）
+AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.4.8/2004008）
 assets/bridge.js                        注入到页面头部的桥：补出 __TAURI__.core.invoke、接管 <a download>
 assets/shell-ux.js                      壳层交互层：分层返回、导出结果条、忙碌遮罩、数据降级提示
 assets/mobile/mb.css                   移动端设计系统（四档圆角、七档字阶、三套主题，全部挂在 html.mb 下）
@@ -142,6 +142,26 @@ ANDROID_HOME=D:/Android/sdk JAVA_HOME=D:/Develop/jdk-17 bash build.sh
 修掉的两个坑：① 弹层 `z-index 201` 盖在全屏页 `150` 上面，点学生后不关弹层就是「点了没反应」；② 搜索框每次输入都重建，中文输入法被打断、光标跳末尾——现在只重画列表体。
 
 **宿舍页的两处改动**：按楼栋分组（只有一栋时不分组），组标题右侧「只看这栋」；床位从横排四个改 2×2 网格——横排只能塞下两个字，读起来像另一门语言。
+
+**2.4.8 换应用图标（鹿晓南 + 对勾徽章）**
+
+新图 1536×1536，带 iOS 风格的 squircle 圆角（量出来半径 208px）。
+
+做了两套：
+
+| | 用途 | 说明 |
+|---|---|---|
+| `mipmap-*/ic_launcher.webp` | Android 7 及以下 | 四角切圆角、透明（48/72/96/144/192） |
+| `mipmap-anydpi-v26/ic_launcher.xml` | Android 8+ 自适应 | 背景 `#2A4577` 纯色 + 前景吉祥物（108/162/216/324/432） |
+
+**踩过一个坑**：自适应前景一开始用**圆角**图，结果系统裁圆时四角露出背景纯色，
+和前景的渐变蓝对不上，**图标外面多了一圈边框**。改用原图（四角是白）——
+安全圆从画布 (15.8, 15.8) 才开始，白角正好落在裁切区外，看不到。
+
+也试过把内容缩到 94% 留边，同样因为圆角处透明露背景色而出现色差，放弃。
+铺满 108dp 后，鹿角尖只碰到极小的边缘，48px 下完全看不出。
+
+图标总共 90 KB（WebP q92），APK 1.73 MB。
 
 **2.4.7 换新启动图（鹿晓南 + 辅导员工作台），修掉上下接缝**
 

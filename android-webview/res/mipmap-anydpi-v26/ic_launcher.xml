@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 8+ 自适应图标：背景是启动图里那抹深蓝，前景是吉祥物。
+     系统会按各厂商的形状（圆 / 方 / squircle）裁切，安全区内是鹿角以内。 -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
