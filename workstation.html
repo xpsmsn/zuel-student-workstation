@@ -339,6 +339,11 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-xs);outline:none}
 .stats{display:grid;gap:12px;margin-bottom:16px}
 .stats-4{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:1080px){.stats-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* v2.8.2：宿舍看板有 6 张卡，用 stats-4 会排成 4+2，第二行右边空两格。
+   6 列一行排满；窄屏依次退 3 列、2 列。 */
+.stats-6{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:1400px){.stats-6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:960px){.stats-6{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
   padding:14px 16px;box-shadow:var(--shadow);position:relative;transition:.18s;
   display:flex;flex-direction:column;justify-content:flex-start;min-height:78px}
@@ -372,6 +377,18 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-xs);outline:none}
 .stat-click::after{content:'→';position:absolute;right:13px;top:12px;font-size:var(--fs-xs);
   color:var(--brand);opacity:.38;transition:.18s}
 .stat-click:hover::after,.stat-click:focus-visible::after,.stat-click:focus-within::after{opacity:1}
+
+/* v2.8.2：列表页那 4 张统计卡原来每张 100px 高、右边空 400px 只放一个数字，
+   一屏 15 行的表格被它挤掉两行。压成一行紧凑条 —— 数字和标签同行，
+   副标题（「共 260 人」「0% 已写」）用中间点跟在后面，不另起一行。 */
+.stats.compact .stat{
+  min-height:0; padding:11px 14px; flex-direction:row; align-items:baseline;
+  gap:8px; flex-wrap:wrap;
+}
+.stats.compact .stat-val{font-size:var(--fs-lg); line-height:1.1; letter-spacing:-.3px}
+.stats.compact .stat-lab{margin-top:0; font-size:var(--fs-xs); color:var(--text-2)}
+.stats.compact .stat-sub{margin-top:0; padding-top:0; font-size:var(--fs-xs); color:var(--text-3)}
+.stats.compact .stat-click::after{top:50%; transform:translateY(-50%)}
 
 /* ============ 筛选区 ============ */
 .filterbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
@@ -443,12 +460,20 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-xs);outline:none}
 .fd-foot .btn{padding:5px 11px;font-size:var(--fs-xs);height:auto}
 
 /* ============ 表格 ============ */
-.tbl-wrap{overflow-x:auto;border-radius:6px;border:1px solid var(--line-2)}
+/* ⚠️ v2.8.2：这里原来写 overflow-x:auto。CSS 规范里一个方向是 visible、另一个不是，
+   浏览器会把 visible 也算成 auto —— .tbl-wrap 于是成了「自己不滚动的滚动容器」，
+   thead 的 position:sticky 相对它定位，一滚表头就跟着走没了（实测滚 3000px 后
+   表头顶到了 -2577）。改成 visible，让 sticky 相对真正的滚动容器 #mainArea 生效。 */
+.tbl-wrap{overflow:visible;border-radius:6px;border:1px solid var(--line-2)}
 table{width:100%;border-collapse:collapse;font-size:var(--fs-xs)}
 thead th{
   background:var(--hover);text-align:left;padding:10px 13px;font-weight:600;
   color:var(--text-2);font-size:var(--fs-xs);border-bottom:1px solid var(--line);
   white-space:nowrap;position:sticky;top:0;
+  /* v2.8.2：sticky 停在 #mainArea 的内容区顶（94px + padding 24px），
+     上面那 24px 的 padding 区不裁切内容，会露出上一行的半截。
+     用一条向上的背景色盖住它 —— 比改 #mainArea 的 padding 安全（那会影响所有页面）。 */
+  z-index:2; box-shadow:0 -32px 0 0 var(--bg);
 }
 /* 可排序表头：点一下降序、再点升序（成绩列即"从高到低 / 从低到高"） */
 thead th.sortable{cursor:pointer;user-select:none}
@@ -2044,8 +2069,11 @@ table td.num,table td.c.num,table .aw-num,table .mono,td.mono,th.mono{
 table .mono{font-family:var(--font-stack);font-size:var(--fs-sm)}   /* 去掉等宽字体，保留数字对齐 */
 /* 表尾汇总行：弱化但仍可读（Notion 数字行惯例） */
 table tfoot td{background:transparent;font-weight:600;border-top:1px solid var(--border);border-bottom:0}
-/* 表格容器：不加框、不加圆角，只负责横向滚动 */
-.tbl-wrap{border:0;border-radius:0;background:transparent;overflow-x:auto;box-shadow:none}
+/* 表格容器：不加框、不加圆角。
+   ⚠️ v2.8.2：原来写 overflow-x:auto，浏览器会把另一方向也升成 auto，
+   .tbl-wrap 于是成了「自己不滚动的滚动容器」，thead 的 position:sticky 相对它定位，
+   一滚表头就没（实测滚 3000px 后表头顶到 -2612）。改 visible 让 sticky 相对 #mainArea 生效。 */
+.tbl-wrap{border:0;border-radius:0;background:transparent;overflow:visible;box-shadow:none}
 /* 表内标签：浅底深字、无描边、6px 圆角（规则⑨） */
 table .tag,.tag{
   display:inline-block; padding:3px 8px; border:0; border-radius:6px;
@@ -2117,8 +2145,13 @@ input::placeholder,textarea::placeholder{color:var(--text-muted)}
 /* ── ⑨ 页面布局（规则⑩）────────────────────────────── */
 #mainArea{
   width:100%;max-width:none;margin:0;
-  padding:var(--space-lg);   /* 24px：区块间距基准 */
+  /* ⚠️ v2.8.2：padding-top 改成 0，那 24px 交给 ::before 占位。
+     滚动容器的 padding 区不裁切内容，表头 sticky 停在 content box 顶时，
+     上面会露出上一行的半截（实测滚 3000px 后能看到第 46 行的数字）。
+     用伪元素占位，滚动时它自己滚走，表头就能贴到 #mainArea 的顶边。 */
+  padding:0 var(--space-lg) var(--space-lg);   /* 24px：区块间距基准 */
 }
+#mainArea::before{content:'';display:block;height:var(--space-lg)}
 /* ⚠️ v2.1.3 修正：原先这里写了 max-width:1200px（照搬 Notion 的「全宽 1200px」），
    结果 1920 屏上两侧各空 300px，辅导员反馈「大屏上两侧有很多空白，比较浪费」。
    表格页（学生列表、评选）本来就靠横向滚动，不该再套一层宽度上限。
@@ -8230,7 +8263,7 @@ function statsHtml(list, total){
       hasGrade() ? null : '先导入成绩单')
   ];
 
-  return `<div class="stats stats-4">
+  return `<div class="stats stats-4 compact">
     ${cards.join('')}
   </div>`;
 }
@@ -9605,7 +9638,7 @@ function renderDorm(){
   const rooms = dormView();
   const unassigned = st.unassigned ? st.unassigned.members : [];
 
-  let h = `<div class="stats stats-4 stats-dorm">
+  let h = `<div class="stats stats-6 stats-dorm">
     ${dormStatCell('accent', st.assigned.length, '宿舍房间', '', '🏠', ' 间')}
     ${dormStatCell('', st.people, '已分配住宿', '', '👥', ' 人')}
     ${dormStatCell('ok', st.free, '空床位', `按每间 ${S.dormCap} 人估算，可在下方切换床位数`, '🛏', ' 个')}
