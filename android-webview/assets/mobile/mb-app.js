@@ -717,6 +717,17 @@
     var n = Number(v);
     return isNaN(n) ? NaN : n;
   }
+  /* 原值：导入表里写几位就显示几位。
+     原来这里做 Math.round(x*10)/10 舍成一位，97.49 变 97.5、96.42 变 96.4 ——
+     评奖评优卡在 0.05 分上的时候，界面把差别抹平了，等于没法核对。
+     排序仍用 scoreOf 的数值，只改显示。 */
+  function scoreText(s, g) {
+    if (!g) return '';
+    var v = g['加权平均成绩'];
+    if (v === '' || v == null) v = g['平均分'];
+    if (v === '' || v == null) return '';
+    return String(v).trim();
+  }
   function rankOf(s, g) {
     var cands = [g && g['排名'], s['专业排名'], s['年级排名']];
     for (var i = 0; i < cands.length; i++) {
@@ -726,6 +737,7 @@
     return 0;
   }
   API.scoreOf = scoreOf;
+  API.scoreText = scoreText;
   API.rankOf = rankOf;
 
   function rowHtml(s, noClass) {
@@ -756,12 +768,12 @@
     if (dorm) parts.push(esc(dorm));
     var meta = parts.join('<em>·</em>');
 
-    var score = scoreOf(s, g);
+    var score = scoreText(s, g);
     var rank = rankOf(s, g);
-    var right = isNaN(score)
-      ? '<div class="mb-grade"><b class="ph">—</b></div>'
-      : '<div class="mb-grade"><b>' + (Math.round(score * 10) / 10).toFixed(1) + '</b>' +
-        (rank ? '<i>第 ' + rank + ' 名</i>' : '') + '</div>';
+    var right = score
+      ? '<div class="mb-grade"><b>' + esc(score) + '</b>' +
+        (rank ? '<i>第 ' + rank + ' 名</i>' : '') + '</div>'
+      : '<div class="mb-grade"><b class="ph">—</b></div>';
 
     var selOn = MB.selMode && MB.sel[keyOf(s)];
     return '<div class="mb-row" data-act="student" data-id="' + esc(id) + '"' +
@@ -1134,7 +1146,7 @@
       { k: '姓名', label: '姓名' },
       { k: '班级', label: '班级' },
       { k: '宿舍', label: '宿舍' },
-      { k: '成绩', label: '成绩（绩点）' }
+      { k: '成绩', label: '加权平均成绩' }
     ];
     var body = '<div class="mb-fg"><div class="mb-fwrap" style="flex-direction:column;gap:0">' +
       opts.map(function (o) {
@@ -2384,12 +2396,13 @@
       return '<div class="stu-card"><div class="stu-card-h">' + ico('chart', 15) + '学业成绩</div>' +
         '<div class="stu-empty">这一批还没有导入成绩。导入后这里会出现加权平均成绩与排名。</div></div>';
     }
-    var score = MB.scoreOf ? MB.scoreOf(s, g) : NaN;
+    /* 原值：97.49 就写 97.49，不四舍五入成 97.5 */
+    var score = MB.scoreText ? MB.scoreText(s, g) : '';
     var rank = MB.rankOf ? MB.rankOf(s, g) : 0;
     var fail = 0;
     try { fail = window.gNum(g, '不及格门数') || 0; } catch (e) {}
     var cells = [
-      [isNaN(score) ? '—' : (Math.round(score * 10) / 10).toFixed(1), '加权平均成绩', isNaN(score) ? '' : 'pri'],
+      [score || '—', '加权平均成绩', score ? 'pri' : ''],
       [rank ? String(rank) : '—', '排名', ''],
       [fail ? String(fail) : '0', '不及格门数', fail ? 'bad' : '']
     ];
