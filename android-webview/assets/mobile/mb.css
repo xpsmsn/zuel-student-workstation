@@ -985,7 +985,9 @@ html.mb .mb-page-body .chip { border-radius: var(--m-pill); }
 html.mb .mb-page-body .dash,
 html.mb .mb-page-body .dash-metrics {
   display: grid;
-  grid-template-columns: 1fr !important;
+  /* 必须 minmax(0,1fr)：1fr 的最小尺寸是 auto，卡片里的 canvas 和长文本
+     会把列撑到 392px，比 390 的视口宽 14px —— 表现就是「往左还能滑一点」。 */
+  grid-template-columns: minmax(0, 1fr) !important;
   gap: 12px;
 }
 html.mb .mb-page-body .dash > *,
@@ -996,6 +998,31 @@ html.mb .mb-page-body .dash.dash-metrics { grid-template-columns: repeat(2, minm
 html.mb .mb-page-body .dash.dash-metrics .metric-card,
 html.mb .mb-page-body .dash.dash-metrics > * { min-width: 0; }
 html.mb .mb-page-body .dash-card .card-body { min-height: 0; }
+/* 柱状图：画布按「每根柱 52px」放宽，放不下就横滑。
+   不这样做，12 个班级的 x 轴标签会在 366 宽里糊成一团。 */
+/* 筛选卡：手机上默认收起，只留一行标题。展开后整张卡都在，行为不变 */
+html.mb .mb-page-body .dash-filter-card .card-body { display: none; }
+html.mb .mb-page-body .dash-filter-card.open .card-body { display: block; }
+html.mb .mb-page-body .dash-filter-card .card-head { cursor: pointer; }
+html.mb .dash-filter-go { font-size: var(--fs-xs); color: var(--m-acc); margin-left: 8px; }
+/* 卡片副标题徽章：320 宽下长文案会把整行撑开（实测「共 11 个班级 · 柱高为…」
+   撑到 362px），一律截断，别让一个说明毁掉整页宽度 */
+html.mb .mb-page-body .card-head { min-width: 0; }
+html.mb .mb-page-body .card-head .tag,
+html.mb .mb-page-body .card-head .card-title {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 「更多维度」：展开后里面还是卡片，套一层就去掉内层边框，避免卡中卡 */
+html.mb .mb-page-body .dash-more-card .card-body { display: none; }
+html.mb .mb-page-body .dash-more-card.open .card-body { display: block; }
+html.mb .mb-page-body .dash-more-card .card-head { cursor: pointer; }
+html.mb .mb-page-body .dash-more-card .card-body .dash-card {
+  border: 0; border-top: 1px solid var(--m-line); border-radius: 0; box-shadow: none;
+}
+html.mb .mb-page-body .dash-more-card .card-body .dash > .dash-card:first-child { border-top: 0; }
+html.mb .mb-page-body .dash-filter-card.open .dash-filter-go::after { content: ''; }
+html.mb .chart-scroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+html.mb .chart-scroll .chart-svg { width: var(--cw, 100%); min-width: 100%; }
 html.mb .mb-page-body .info-grid { grid-template-columns: 1fr !important; }
 
 /* 页面自带的弹窗 → 手机上统一变底部抽屉 */

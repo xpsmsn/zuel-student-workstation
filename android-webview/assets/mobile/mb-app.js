@@ -1673,7 +1673,7 @@
 
   var navCat = '';
   /* 版本号：改 build.sh 的 versionName 时同步这里（WebView 拿不到 APK 的版本信息） */
-  var APP_VER = '2.4.10';
+  var APP_VER = '2.4.11';
 
   MB.headLibrary = function () {
     if (searchOpen) {
@@ -2124,6 +2124,7 @@
     [/学生|班级|关注/, 'students'],
     [/宿舍|住宿|房间|床位/, 'dorm'],
     [/日程|周|课表|校历/, 'calendar'],
+    [/更多|其他|扩展/, 'grid'],
     [/AI|助理|答疑|机器人/, 'spark'],
     [/关于|版本|说明|指引/, 'info']
   ];
@@ -2301,7 +2302,7 @@
        ③ 说明文字是写给第一次用的人看的字典 —— 用过一次就是噪音
      这里换成分组列表：32px 图标 + 标题 + 一行值，行高 56。桌面端一行不动。 */
 
-  var SET_VER = '2.4.10';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
+  var SET_VER = '2.4.11';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
 
   function setRow(o) {
     var act = o.act ? ' data-set="' + o.act + '"' : '';
@@ -2540,6 +2541,20 @@
   API.open = route;
 
   /* ---------------------------------------------------------------- 事件 */
+  /* 数据总览的筛选卡：手机上默认收起，点标题展开。
+     用委托而不是绑元素 —— renderDashboard 每次筛选都会重绘一次。 */
+  document.addEventListener('click', function (e) {
+    var h = e.target && e.target.closest
+      ? e.target.closest('[data-dashfilter], [data-dashmore]') : null;
+    if (!h) return;
+    var card = h.closest('.dash-filter-card') || h.closest('.dash-more-card');
+    if (!card) return;
+    var open = card.classList.toggle('open');
+    h.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var go = h.querySelector('.dash-filter-go');
+    if (go) go.textContent = open ? '收起' : '展开';
+  });
+
   document.addEventListener('click', function (e) {
     var el = e.target && e.target.closest ? e.target.closest('[data-and]') : null;
     if (!el) return;

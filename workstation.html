@@ -1226,7 +1226,9 @@ tr.aw-out td{color:var(--text-3)}
 
 /* ---------- ≤760px ---------- */
 @media(max-width:760px){
-  .dash:not(.dash-metrics){grid-template-columns:1fr;gap:11px}
+  /* 必须写 minmax(0,1fr)：1fr 的最小尺寸是 auto，卡片里的 canvas / 长文本
+     会把整列撑到 392px，比视口宽 14px —— 表现就是「往左还能滑一点」。 */
+  .dash:not(.dash-metrics){grid-template-columns:minmax(0,1fr);gap:11px}
   .dash .span-5,.dash .span-7,.dash .span-12{grid-column:span 1}
   .dash-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .dash-metrics .metric{grid-column:span 1}
@@ -1324,9 +1326,12 @@ tr.aw-out td{color:var(--text-3)}
   .metric{padding:12px 13px}
   .metric-val{font-size:var(--fs-xl)}
 
-  .donut-wrap{flex-direction:column;align-items:center;gap:10px}
-  .donut-svg{width:150px;height:150px}
-  .donut-legend{width:100%;min-width:0}
+  /* 饼图横排：竖排（饼在上、图例在下）一张卡要 350px，一屏放不下两张。
+     横排后饼 120 + 图例在右，同样的信息 180px 就够。 */
+  .donut-wrap{flex-direction:row;align-items:center;gap:12px}
+  .donut-svg{width:118px;height:118px}
+  .donut-legend{flex:1;width:auto;min-width:0;gap:2px}
+  .lg-row{padding:4px 6px}
   .chart-svg{height:170px}
 
   .hero-hi{font-size:var(--fs-lg)}
@@ -8534,8 +8539,13 @@ function groupCount(list, key, opts={}){
    轴字不会被缩放、高度恒定、点击换算也不会错位。 */
 function barChart(data, opts={}){
   if(!data.length) return '';
-  const W = Math.max(200, Math.round(opts.width || 560));
-  const H = 210, PL = 36, PR = 12, PT = 18, PB = 38;
+  const PL = 36, PR = 12;
+  /* 每根柱子至少留 52px 才放得下 4 个汉字。手机上卡片只有 366 宽，
+     12 个班级挤进来标签会糊成一团 —— 这里放宽画布，外层横向滚动。
+     桌面端 chartWidth 一般已经大于这个下界，取 max 不影响原样。 */
+  /* 72px/根：中文班级名 5～6 个字，12px 字号要 60～72px 才不叠 */
+  const W = Math.max(200, Math.round(opts.width || 560), PL + PR + data.length * 72);
+  const H = 210, PT = 18, PB = 38;
   const iw=W-PL-PR, ih=H-PT-PB;
   const max = Math.max(1, ...data.map(d=>d.value));
   const step = iw / data.length;
@@ -8567,8 +8577,9 @@ function barChart(data, opts={}){
     const lab = String(d.label).length>6 ? String(d.label).slice(0,6)+'…' : d.label;
     g += `<text x="${x+bw/2}" y="${H-16}" text-anchor="middle" class="axis-text">${esc(lab)}</text>`;
   });
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" class="chart-svg"
-    data-w="${W}" data-pl="${PL}" data-pr="${PR}">${g}</svg>`;
+  /* 包一层滚动容器：手机上一行放不下就横滑，桌面端它是普通块（撑满卡片） */
+  return `<div class="chart-scroll"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"
+    class="chart-svg" style="--cw:${W}px" data-w="${W}" data-pl="${PL}" data-pr="${PR}">${g}</svg></div>`;
 }
 
 /* 图表可用宽度：按 12 列网格与断点折算「卡片内容区」的实际像素宽度。
@@ -8718,11 +8729,13 @@ function renderDashboard(){
   <!-- ② 可点击指标卡 -->
   <div class="dash dash-metrics" id="dashMetrics"></div>
 
-  <!-- 筛选器 -->
-  <div class="card dash-card">
-    <div class="card-head"><div class="card-title">筛选条件</div>
+  <!-- 筛选器（手机上默认收起：学生页已经有筛选，这里只是「换个口径看图表」，用不着占一屏） -->
+  <div class="card dash-card dash-filter-card">
+    <div class="card-head" data-dashfilter role="button" tabindex="0" aria-expanded="false">
+      <div class="card-title">筛选条件</div>
       <div style="flex:1"></div>
-      <span class="tag">图表与列表同步</span></div>
+      <span class="tag">图表与列表同步</span>
+      <span class="dash-filter-go">展开</span></div>
     <div class="card-body">${dashFilterBar()}</div>
   </div>
 
@@ -8838,7 +8851,7 @@ function renderDashBody(){
      · 只在真有信息量时出现：某一维度只有 1 类（如全校一个专业）就不占版面 */
   const cards = [];
 
-  cards.push(dashCard('班级人数分布', `当前 ${searched.length} 人 · 点击柱查看`,
+  cards.push(dashCard('班级人数分布', `当前 ${searched.length} 人 · 左右滑动 · 点击柱查看`,
     barChart(cls, {width:chartWidth(7), onClick:true, colorOf:(d,i)=>['var(--brand)','var(--brand-deep)','var(--ok)','var(--warn)'][i%4]}),
     !cls.length, {span:7, bodyClick:'dashBarClick(event)'}));
 
@@ -8896,20 +8909,33 @@ function renderDashBody(){
       hBarChart(origins), !origins.length, {span:hasDorm ? 7 : 12, emptyText: '暂无数据'}));
   }
 
+  /* 这三个维度日常用得少（专业 / 民族 / 政治面貌在评奖评优时才翻），
+     手机上默认收起 —— 首屏先给「今天要处理什么」，不是一张全量报表。 */
+  const moreCards = [];
   if(hasMajor && multi(major)){
-    cards.push(dashCard('专业分布', `${major.length} 个专业`,
+    moreCards.push(dashCard('专业分布', `${major.length} 个专业`,
       hBarChart(major.slice(0,10)), false, {span:7}));
   }
   if(hasNation && multi(nation)){
-    cards.push(dashCard('民族构成', `${nation.length} 个民族 · 便于民族学生关怀`,
+    moreCards.push(dashCard('民族构成', `${nation.length} 个民族 · 便于民族学生关怀`,
       hBarChart(nation.slice(0,8)), false, {span:5}));
   }
   if(hasPol && multi(pol)){
-    cards.push(dashCard('政治面貌构成', `${pol.length} 类 · 点击图例筛选`,
+    moreCards.push(dashCard('政治面貌构成', `${pol.length} 类 · 点击图例筛选`,
       donutChart(pol, {field:'政治面貌', centerLab:'人', onClick:true}), false, {span:12}));
   }
 
-  body.innerHTML = `<div class="dash">${cards.join('')}</div>`;
+  const moreHtml = moreCards.length ? `
+  <div class="card dash-card dash-more-card">
+    <div class="card-head" data-dashmore role="button" tabindex="0" aria-expanded="false">
+      <div class="card-title">更多维度</div>
+      <div style="flex:1"></div>
+      <span class="tag">${moreCards.length} 项</span>
+      <span class="dash-filter-go">展开</span></div>
+    <div class="card-body"><div class="dash">${moreCards.join('')}</div></div>
+  </div>` : '';
+
+  body.innerHTML = `<div class="dash">${cards.join('')}</div>${moreHtml}`;
 }
 
 /* 学业预警名单：不及格 或 绩点偏低。
@@ -8950,7 +8976,7 @@ function dormEntryHtml(st, unDormN){
 /* 班级平均成绩卡片的副标题文案 */
 function classAvgPhrase(classAvg, hasScore){
   if(!classAvg.length) return hasScore ? '暂无数据' : '尚未导入成绩';
-  return `共 ${classAvg.length} 个班级 · 柱高为该班平均加权成绩（按班级依次排列）`;
+  return `${classAvg.length} 个班级 · 柱高为班级平均分`;
 }
 
 /* 柱状图点击：定位到具体柱子所属班级。
