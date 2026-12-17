@@ -114,8 +114,14 @@
 
   function mountTop() {
     if (document.getElementById('__sync_top')) return;
-    var lock = document.getElementById('lockBtn');
-    if (!lock || !lock.parentNode) return;
+    /* 锚点：顶栏最后一个图标按钮右侧。
+       v2.4.9 把锁屏按钮删了，这里还在找 lockBtn，
+       找不到就 return，冷登登把整个顶栏入口干掉了。
+       改成按优先级找现存按钮，都不在就往父容器里追加。 */
+    var anchor = document.getElementById('themeCycle') ||
+                 document.getElementById('sideToggle');
+    var host = anchor ? anchor.parentNode : document.querySelector('.top-bar');
+    if (!host) return;
     var top = document.createElement('button');
     top.id = '__sync_top';
     top.className = 'icon-btn';
@@ -123,7 +129,8 @@
     top.setAttribute('aria-label', '手机同步');
     top.innerHTML = PHONE_SVG;
     top.onclick = openPanel;
-    lock.parentNode.insertBefore(top, lock);
+    if (anchor) host.insertBefore(top, anchor.nextSibling);
+    else host.appendChild(top);
   }
 
   /* 入口二：侧栏「手机同步」。侧栏是每次重绘的，用观察器跟着补。 */
@@ -137,7 +144,16 @@
     item.title = '手机同步：扫码把最新名单取到手机上';
     item.innerHTML = PHONE_SVG + '<span class="s-txt">手机同步</span>';
     item.onclick = openPanel;
-    sb.appendChild(item);
+    /* 插到「系统设置」前面，而不是丢到侧栏最底下。
+       侧栏是 innerHTML 整体重绘的，所以每次都要重新找一遍。 */
+    var ref = null;
+    var all = sb.querySelectorAll('.side-item');
+    for (var i = 0; i < all.length; i++) {
+      var t = all[i].querySelector('.s-txt');
+      if (t && t.textContent.trim() === '系统设置') { ref = all[i]; break; }
+    }
+    if (ref) sb.insertBefore(item, ref);
+    else sb.appendChild(item);
   }
 
   function mount() {
