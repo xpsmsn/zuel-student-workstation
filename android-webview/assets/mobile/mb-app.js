@@ -1673,7 +1673,7 @@
 
   var navCat = '';
   /* 版本号：改 build.sh 的 versionName 时同步这里（WebView 拿不到 APK 的版本信息） */
-  var APP_VER = '2.4.6';
+  var APP_VER = '2.4.7';
 
   MB.headLibrary = function () {
     if (searchOpen) {
@@ -2330,7 +2330,7 @@
        ③ 说明文字是写给第一次用的人看的字典 —— 用过一次就是噪音
      这里换成分组列表：32px 图标 + 标题 + 一行值，行高 56。桌面端一行不动。 */
 
-  var SET_VER = '2.4.6';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
+  var SET_VER = '2.4.7';   /* 与 p4.js 的 APP_VER、build.sh 的 versionName 三处同步 */
 
   function setRow(o) {
     var act = o.act ? ' data-set="' + o.act + '"' : '';

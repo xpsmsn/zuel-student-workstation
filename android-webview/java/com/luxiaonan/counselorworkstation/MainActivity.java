@@ -539,11 +539,15 @@ public class MainActivity extends Activity {
         box.addView(new SplashBgView(this, dark ? SPLASH_DARK_COLORS : SPLASH_LIGHT_COLORS,
                 SPLASH_POSITIONS), new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        /* 第二层：整图完整显示，不裁剪不拉伸变形 */
+        /* 第二层：铺满屏（CENTER_CROP）。
+           原来是 FIT_CENTER —— 图比屏窄，上下留出 200 多 px 的纯色边，
+           而图片本身左右是「白 → 浅蓝」的横向渐变，单一色的渐变层怎么调
+           都对不齐，留边处有一条明显的横线。改成铺满，背景层只当图片解码
+           前的兜底；吉祥物和标题都在中间，裁掉的是两侧空白。 */
         ImageView img = new ImageView(this);
         img.setImageResource(dark ? R.drawable.splash_dark : R.drawable.splash_light);
-        img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        img.setAdjustViewBounds(true);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        img.setAdjustViewBounds(false);
         box.addView(img, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         return box;
@@ -552,16 +556,15 @@ public class MainActivity extends Activity {
     /* 渐变位置（按高度比例）：对照两张图左边缘的真实采样 */
     private static final float[] SPLASH_POSITIONS =
             {0f, 0.20f, 0.35f, 0.50f, 0.65f, 0.80f, 0.90f, 1f};
-    /* 浅色边缘：近白冷色一路过渡到浅蓝 */
+    /* 边缘色：从启动图左右两侧（避开中间吉祥物）按 8 个高度采样，
+       FIT_CENTER 留边时和图片浑然一体，看不出接缝 */
     private static final int[] SPLASH_LIGHT_COLORS = {
-            0xFFF2F7FE, 0xFFF6F8FD, 0xFFE8F0FB, 0xFFE9F0FB,
-            0xFFE0EEFC, 0xFFD4E6FB, 0xFFC9DFFB, 0xFFC0DCFD
+            0xFFE9F0FB, 0xFFEDF3FB, 0xFFF4F6FC, 0xFFF9FAFC,
+            0xFFFBFBFD, 0xFFF0F2FB, 0xFFE8EFFC, 0xFFECF1FE
     };
-    /* 深色边缘：深蓝黑 → 中部亮蓝光带 → 底部深蓝 */
-    private static final int[] SPLASH_DARK_COLORS = {
-            0xFF08122C, 0xFF0F1A3B, 0xFF162C60, 0xFF1C4087,
-            0xFF4E86D2, 0xFF162E67, 0xFF0E1F4E, 0xFF102960
-    };
+    /* 启动页是品牌图，只有一张浅色稿 —— 深色主题强行反相会毁掉吉祥物，
+       所以两套色标保持一致，深色下也显示同一张（微信、支付宝都是这么做的）。 */
+    private static final int[] SPLASH_DARK_COLORS = SPLASH_LIGHT_COLORS;
 
     /** 启动页留边背景：按图片边缘色标绘制纵向多段渐变 */
     private static class SplashBgView extends View {

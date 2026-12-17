@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 冷启动窗口背景（深色主题）：取启动页深蓝版顶部的深蓝黑色 -->
+<!-- 冷启动窗口背景（深色主题）：启动页是同一张浅色品牌图，
+     这里也用它的顶部色，避免深色下先黑一下再亮起来 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#08122C" />
+    <solid android:color="#E9F0FB" />
 </shape>
