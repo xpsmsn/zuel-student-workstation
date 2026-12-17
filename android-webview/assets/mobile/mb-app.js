@@ -278,6 +278,7 @@
     ['悬停', '长按'],
     ['鼠标停在', '手指按住'],
     ['移开继续', '松手继续'],
+    ['📅 ', ''], ['⏰ ', ''],
     ['打开文件夹', '打开下载目录'],
     ['「下载」文件夹', '「下载」目录'],
     ['打开备份文件夹', '打开备份目录'],
@@ -1209,16 +1210,27 @@
     return out;
   }
 
+  /* 周次写在标题下面。桌面端侧栏一直有「第 N 周」，手机端以前只在
+     「我的 → 工具 → 系统设置」里能看到，查个周次得点四层 —— 挪到这一行。 */
   MB.headSchedule = function () {
     var ds = selDay;
     var n = 0;
     try { n = todosOfDate(ds).filter(function (t) { return !t.done; }).length; } catch (e) { console.warn(e); }
     var d = parseYmd(ds);
     var isToday = ds === ymdOf(new Date());
-    var sub = (isToday ? '今天' : (d.getMonth() + 1) + '月' + d.getDate() + '日') +
-      ' 周' + DAY_CN[d.getDay()] + '<em style="font-style:normal;color:var(--m-t4);margin:0 5px">·</em>' +
-      (n ? n + ' 件要做' : '没有待办');
-    setHead(headBase('日程', sub, iconBtn('schedule-more', 'more', '更多')));
+    var wk = '';
+    try { wk = weekText() || ''; } catch (e) { console.warn(e); }
+    /* 用普通文本 + 空格，不用 <span> 包「·」—— 12px 灰字里那个点会被
+       行内盒挤成一根竖线，看着像打字打错了。 */
+    var parts = [];
+    if (wk) parts.push(wk);
+    parts.push(isToday ? '今天 周' + DAY_CN[d.getDay()] : (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + DAY_CN[d.getDay()]);
+    parts.push(n ? n + ' 件要做' : '没有待办');
+    var sub = esc(parts.join(' · '));
+    /* 校历 / 课表是「现在第几周」的参照物，和日期条是同一件事，放顶栏比塞进
+       底部的按钮近得多（原来要滑到「待办」空状态下面才看得见）。 */
+    setHead(headBase('日程', sub,
+      iconBtn('open-cal', 'calendar', '校历与课表') + iconBtn('schedule-more', 'more', '更多')));
   };
 
   MB.viewSchedule = function () {
@@ -1235,6 +1247,14 @@
         '<em>' + (left ? left : '') + '</em></button>';
     }).join('') + '</div>';
 
+    /* 校历 / 课表：一屏之内能点到，不用滚到页面最底下 */
+    h += '<div class="mb-calbar">' +
+      '<button class="mb-calb" data-act="open-cal">' + ico('calendar', 17) + '<b>校历作息</b>' +
+      '<small>第几周 · 课堂时间表</small></button>' +
+      '<button class="mb-calb" data-act="open-planner">' + ico('doc', 17) + '<b>日历 / 课表</b>' +
+      '<small>看整月 · 录课程</small></button>' +
+      '</div>';
+
     /* 待办 */
     var todos = [];
     try { todos = todosOfDate(selDay); } catch (e) { console.warn(e); }
@@ -1249,8 +1269,8 @@
           (t.start ? '<small>' + esc(todoTimeLabel(t)) + '</small>' : '') + '</div></div>';
       }).join('') + '</div>';
     } else {
-      h += '<div class="mb-empty" style="padding:26px 24px"><div class="ic">' + ico('check', 24) + '</div>' +
-        '<h3 style="font-size:15px">这天还没有安排</h3><p>下面输入框直接写，回车就存下来。</p></div>';
+      h += '<div class="mb-empty" style="padding:14px 24px 18px"><div class="ic">' + ico('check', 22) + '</div>' +
+        '<h3 style="font-size:14px">这天还没有安排</h3><p>下面输入框直接写，回车就存下来。</p></div>';
     }
     h += '<div class="mb-add"><input id="mbTodoInput" type="text" enterkeyhint="done" placeholder="加一条待办，例如：找 3 班王同学谈一次">' +
       '<button data-act="todo-add" aria-label="添加">' + ico('plus', 20, 2.2) + '</button></div>';
@@ -1284,8 +1304,6 @@
         }).join('') + '</div></div>';
     }
 
-    h += '<div style="padding:18px 16px 8px"><button class="mb-btn ghost block" data-act="open-planner">' +
-      ico('calendar', 18) + '打开日历 / 课表</button></div>';
     return h;
   };
 
@@ -1333,6 +1351,7 @@
   };
 
   A['open-planner'] = function () { API.openPage('planner'); };
+  A['open-cal'] = function () { API.openPage('cal'); };
   A['schedule-more'] = function () {
     openMenu('日程', [
       { icon: 'calendar', label: '日历与课表', onClick: function () { API.openPage('planner'); } },
@@ -1652,6 +1671,8 @@
      ========================================================================== */
 
   var navCat = '';
+  /* 版本号：改 build.sh 的 versionName 时同步这里（WebView 拿不到 APK 的版本信息） */
+  var APP_VER = '2.4.4';
 
   MB.headLibrary = function () {
     if (searchOpen) {
@@ -1791,7 +1812,11 @@
 
   MB.headMine = function () {
     var b = batch();
-    setHead(headBase('我的', b ? '本机设置与数据' : '还没有数据批次', ''));
+    var n = students().length;
+    var wk = '';
+    try { wk = weekText() || ''; } catch (e) {}
+    var sub = b ? (n + ' 名学生' + (wk ? ' · ' + wk : '')) : '还没有数据批次';
+    setHead(headBase('我的', esc(sub), ''));
   };
 
   MB.viewMine = function () {
@@ -1800,6 +1825,8 @@
     var dept = [p.dept, p.phone].filter(Boolean).join(' · ');
     var b = batch();
     var n = students().length;
+    var wk = '';
+    try { wk = weekText() || ''; } catch (e) {}
 
     var h = '<div class="mb-hero">' +
       (p.avatar
@@ -1815,20 +1842,28 @@
         '<button class="mb-btn sm" data-act="batch-switch">切换</button></div>';
     }
 
+    /* 四个高频入口提到最上面。以前它们埋在「工具」组里，和「系统设置」「锁屏」
+       排在一起，想查个校历得先在一屏半里找。 */
+    h += '<div class="mb-quick">' +
+      qk('calendar', '校历作息', wk || '学年校历 · 作息表', 'cal') +
+      qk('doc', '日历 / 课表', '整月视图 · 录课程', 'planner') +
+      qk('chart', '数据总览', '这一批的图表', 'dashboard') +
+      qk('star', '奖学金评选', '按成绩排名', 'award') +
+      '</div>';
+
     h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">数据</span></div><div class="mb-list">' +
       rowIc('upload', '导入学生数据', 'Excel / CSV', 'act:import') +
       rowIc('download', '导出名单', 'Excel', 'act:export') +
       rowIc('shield', '导出完整备份', '换手机 / 重装前先做', 'act:backup') +
-      rowIc('batch', '批次管理', (S.batches || []).length + ' 个批次', 'act:batch') +
-      rowIc('doc', '导入历史', (S.importHistory || []).length + ' 条', 'page:importlog') +
-      rowIc('shield', '备份历史', (S.backupHistory || []).length + ' 条', 'page:backuphistory') +
+      rowIc('batch', '批次与历史', (S.batches || []).length + ' 个批次 · ' +
+        ((S.importHistory || []).length + (S.backupHistory || []).length) + ' 条记录', 'act:batch-history') +
       '</div></div>';
 
     h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">手机</span></div><div class="mb-list">' +
-      rowAnd('scan', '扫码同步', '扫电脑上的二维码，把最新名单取过来') +
-      rowAnd('remind', '每日提醒', S.remindOn ? ('每天 ' + (S.remindTime || '08:00') + ' 提醒') : '关着 · 到点弹通知') +
-      rowAnd('share', '分享导出的文件', window.__lastSaved || '先导出一份名单') +
-      rowAnd('perm', '系统权限', '相机 / 通知 / 电池') +
+      rowAnd('scan', 'scan', '扫码同步', '扫电脑上的二维码，把最新名单取过来') +
+      rowAnd('remind-open', 'bell', '每日提醒', S.remindOn ? ('每天 ' + (S.remindTime || '08:00') + ' 提醒') : '关着 · 到点弹通知') +
+      rowAnd('share', 'share', '分享导出的文件', window.__lastSaved || '先导出一份名单') +
+      rowAnd('app-settings', 'shield', '系统权限', '相机 / 通知 / 电池') +
       '</div></div>';
 
     h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">外观</span></div>' +
@@ -1838,21 +1873,14 @@
       segBtn('eye', 'eye', '护眼', S.theme) +
       '</div>' +
       '<div class="mb-list" style="margin-top:8px">' +
-      rowAnd('follow', '跟随系统深浅色', S.followSystem ? '已跟随（护眼模式下不生效）' : '当前手动选择') +
+      rowAnd('follow-system', 'moon', '跟随系统深浅色', S.followSystem ? '已跟随（护眼模式下不生效）' : '当前手动选择') +
       '</div></div>';
 
-    h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">工具</span></div><div class="mb-list">' +
-      rowIc('chart', '数据总览', '图表看这一批', 'page:dashboard') +
-      rowIc('star', '奖学金评选', '', 'page:award') +
-      rowIc('calendar', '日程规划', '', 'page:planner') +
-      rowIc('info', '导入指引', '', 'page:guide') +
+    h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">其他</span></div><div class="mb-list">' +
       rowIc('grid', '系统设置', '学期 / 周次 / 数据', 'page:settings') +
+      rowIc('info', '使用指引', '', 'page:guide') +
       rowIc('lock', '锁屏', '挡住学生数据', 'act:lock') +
-      '</div></div>';
-
-    h += '<div class="mb-sec"><div class="mb-sec-h"><span class="mb-sec-t">关于</span></div><div class="mb-list">' +
-      rowIc('info', '版本', '手机端 v2.1 · 壳 2.1.0', '') +
-      rowIc('students', '本机数据', n + ' 名学生 / ' + (S.grades || []).length + ' 条成绩', '') +
+      rowIc('info', '版本', '手机端 ' + esc(APP_VER) + ' · ' + n + ' 名学生 / ' + (S.grades || []).length + ' 条成绩', '') +
       '</div></div>';
 
     h += '<div style="text-align:center;padding:18px 16px 8px;font-size:12px;color:var(--m-t4);line-height:1.7">' +
@@ -1860,10 +1888,20 @@
     return h;
   };
 
+  /* 宫格：图标 + 标题 + 一行说明 */
+  function qk(icon, title, sub, page) {
+    return '<button class="mb-qk" data-act="page" data-page="' + page + '">' +
+      '<span class="ic">' + ico(icon, 18) + '</span>' +
+      '<span class="tx"><b>' + esc(title) + '</b>' +
+      (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>';
+  }
+
   /* 只给「手机原生化」用的行：动作交给 __MBAnd 处理，不参与页面的 act 分发 */
-  function rowAnd(icon, title, sub) {
-    var map = { scan: 'scan', remind: 'remind-open', share: 'share', perm: 'app-settings', follow: 'follow-system' };
-    return '<div class="mb-link" data-and="' + (map[icon] || icon) + '">' +
+  /* key 是 __MBAnd 的动作名，icon 是图标名 —— 以前混成一个参数，
+     「每日提醒」「系统权限」「跟随系统」传进来的 remind / perm / follow 都不是图标，
+     ico() 查不到就渲染出一个灰色空方块。 */
+  function rowAnd(key, icon, title, sub) {
+    return '<div class="mb-link" data-and="' + key + '">' +
       '<div class="mb-av sm t1" style="background:var(--m-surface-2);color:var(--m-t2)">' + ico(icon, 17) + '</div>' +
       '<div class="tx"><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
       '<span class="go">' + ico('chev', 18) + '</span></div>';
@@ -1891,6 +1929,16 @@
   A['export'] = function () { try { exportStudentsExcel(); } catch (e) { toast('导出失败'); } };
   A['backup'] = function () { try { exportBackupFile(); } catch (e) { toast('导出失败'); } };
   A['batch'] = function () { try { openBatchManager(); } catch (e) { toast('暂时打不开'); } };
+  /* 批次 / 导入历史 / 备份历史 —— 三个都是「翻记录」，合成一行进弹层，
+     别在「我的」里连着占三行。 */
+  A['batch-history'] = function () {
+    openMenu('批次与历史', [
+      { icon: 'batch', label: '批次管理', sub: (S.batches || []).length + ' 个批次', onClick: A['batch'] },
+      { icon: 'doc', label: '导入历史', sub: (S.importHistory || []).length + ' 条', onClick: function () { API.openPage('importlog'); } },
+      { icon: 'shield', label: '备份历史', sub: (S.backupHistory || []).length + ' 条', onClick: function () { API.openPage('backuphistory'); } }
+    ]);
+  };
+
   A['batch-switch'] = function () {
     if ((S.batches || []).length <= 1) { A['batch'](); return; }
     openMenu('批次', (S.batches || []).map(function (b) {

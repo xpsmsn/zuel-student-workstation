@@ -318,6 +318,69 @@ html.mb[data-theme="dark"] .mb-chip .x { background: rgba(255, 255, 255, .12); }
 .mb-sec-n { font-size: 12px; color: var(--m-t3); font-variant-numeric: tabular-nums; }
 .mb-sec-a { margin-left: auto; font-size: 13px; color: var(--m-acc); font-weight: 500; }
 
+/* 校历作息：桌面版是「左标题右按钮 + 1.55fr/1fr 两列卡片」，
+   手机上一没断点就留出大片空白、图片被挤成一半宽。这里按单列重排。 */
+html.mb .mb-page-body .page-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 2px 10px; margin-bottom: 2px;
+}
+html.mb .mb-page-body .page-head > div { flex: 1; min-width: 0; }
+html.mb .mb-page-body .page-head .btn {
+  flex: none; height: 32px; padding: 0 10px;
+  font-size: 12px; border-radius: var(--m-r1);
+}
+html.mb .mb-page-body .cal-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+html.mb .mb-page-body .cal-img { width: 100%; max-height: none; border-radius: var(--m-r1); }
+
+/* 四宫格快捷入口：把「校历 / 课表 / 总览 / 奖学金」从「我的 → 工具」里提上来。
+   以前它们和「系统设置」「锁屏」混在一组，找一张校历要在一屏半里上下翻。 */
+.mb-quick {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px; margin: 0 var(--m-pad) 6px;
+}
+.mb-qk {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 10px;
+  border: 1px solid var(--m-line); border-radius: var(--m-r2);
+  background: var(--m-surface);
+  font-family: inherit; text-align: left; min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.mb-qk:active { background: var(--m-surface-2); }
+.mb-qk > .ic {
+  flex: none; width: 32px; height: 32px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--m-acc-soft); color: var(--m-acc-deep);
+}
+.mb-qk > .tx { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.mb-qk b { font-size: 13.5px; font-weight: 600; color: var(--m-t1); }
+.mb-qk small { font-size: 11px; color: var(--m-t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 校历 / 课表：并排两个入口，紧贴日期条 —— 看「现在是第几周」的时候，
+   下一个动作往往就是翻校历对一下教学周，别让人再滚到页面最底下找按钮。 */
+.mb-calbar {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px var(--m-pad) 2px;
+}
+.mb-calb {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  padding: 10px 12px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-r2);
+  background: var(--m-surface);
+  color: var(--m-acc);
+  font-family: inherit; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.mb-calb:active { background: var(--m-surface-2); }
+.mb-calb > svg { margin-bottom: 3px; }
+.mb-calb > b { font-size: 13px; font-weight: 600; color: var(--m-t1); }
+.mb-calb > small { font-size: 11px; color: var(--m-t3); }
+
+/* 标题下的分隔点，跟学生详情的 .stu-id p em 一个样式 */
+.mb-dot { font-style: normal; color: var(--m-t4); margin: 0 5px; }
+
 /* ---------- 列表容器 ---------- */
 .mb-list {
   margin: 0 var(--m-pad);
