@@ -8908,7 +8908,7 @@ function renderDashBody(){
      · 只在真有信息量时出现：某一维度只有 1 类（如全校一个专业）就不占版面 */
   const cards = [];
 
-  cards.push(dashCard('班级人数分布', `当前 ${searched.length} 人 · 左右滑动 · 点击柱查看`,
+  cards.push(dashCard('班级人数分布', `当前 ${searched.length} 人 · ${cls.length} 个班级 · 点击柱查看`,
     barChart(cls, {width:chartWidth(7), onClick:true, colorOf:(d,i)=>['var(--brand)','var(--brand-deep)','var(--ok)','var(--warn)'][i%4]}),
     !cls.length, {span:7, bodyClick:'dashBarClick(event)'}));
 
