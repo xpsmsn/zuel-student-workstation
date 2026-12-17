@@ -2539,10 +2539,17 @@
        以前这两段只是印在名字下面的装饰文字，用户要操作得绕到下面的字段区去点。 */
     var sid = str(s['学号']);
     var bits = [];
-    if (sid) bits.push('<span data-stu="field" data-k="学号" data-v="' + esc(sid) + '" data-fa="copy">' + esc(sid) + '</span>');
-    if (cls) bits.push('<span data-stu="field" data-k="班级" data-v="' + esc(cls) + '" data-fa="cls">' + esc(cls) + '</span>');
-    if (major && cls.indexOf(major) < 0) bits.push(esc(major));
-    var sub = bits.join('<em>·</em>');
+    if (sid) bits.push({ t: esc(sid), k: '学号', v: sid, fa: 'copy' });
+    if (cls) bits.push({ t: esc(cls), k: '班级', v: cls, fa: 'cls' });
+    if (major && cls.indexOf(major) < 0) bits.push({ t: esc(major) });
+    /* 分隔点放在前一段的末尾，不要单独成段：flex 换行时它会掉到第二行开头，
+       屏幕上变成「· 俄语2401」—— 看着像多打了一个字。 */
+    var sub = bits.map(function (x, i) {
+      var sep = i < bits.length - 1 ? '<em>·</em>' : '';
+      return x.k
+        ? '<span data-stu="field" data-k="' + x.k + '" data-v="' + esc(x.v) + '" data-fa="' + x.fa + '">' + x.t + sep + '</span>'
+        : x.t + sep;
+    }).join('');
     return '<div class="stu-hero">' +
       '<div class="stu-av ' + MB.tint(nm) + '">' + esc(nm.charAt(0)) + '</div>' +
       '<div class="stu-id"><h2 data-stu="field" data-k="姓名" data-v="' + esc(nm) + '" data-fa="copy">' +
