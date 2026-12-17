@@ -1055,10 +1055,13 @@ tr.aw-out td{color:var(--text-3)}
 }
 
 /* ---- 指标卡 ---- */
-.dash-metrics{grid-template-columns:repeat(6,minmax(0,1fr))}
+.dash-metrics{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+/* v3.0 · Windows 端：原来 .metric 是 grid-column:span 2 —— 1440 宽下排成 3×2，
+   每张卡 100px 高、右边 200px 空白，200px 纵向空间只放了 6 个数字。
+   Tufte 的「数据墨水比」要求每像素都承载信息，这里改成一行排满。 */
 .metric{
-  grid-column:span 2;background:var(--panel);border:1px solid var(--line);
-  border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow);
+  grid-column:span 1;background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);padding:11px 14px;box-shadow:var(--shadow);
   position:relative;overflow:hidden;transition:.18s;
 }
 .metric.clickable{cursor:pointer}
@@ -1076,11 +1079,12 @@ tr.aw-out td{color:var(--text-3)}
 .metric-val.danger{color:var(--danger)}
 .metric-val.plain{color:var(--text)}
 .metric.is-empty .metric-val{color:var(--text-3)}
-.metric-lab{font-size:var(--fs-xs);color:var(--text-2);margin-top:4px;font-weight:600}
-.metric-hint{font-size:var(--fs-xs);color:var(--text-3);margin-top:2px}
-@media(max-width:1180px){
+.metric-lab{font-size:var(--fs-xs);color:var(--text-2);margin-top:4px;font-weight:600;
+  display:flex;align-items:baseline;gap:6px;min-width:0}
+.metric-hint{font-size:var(--fs-xs);color:var(--text-3);font-weight:400;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:900px){
   .dash-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .dash-metrics .metric{grid-column:span 1}
 }
 
 /* ---- 图表通用 ---- */
@@ -2472,6 +2476,17 @@ tbody tr:hover{background-image:none}
   color:var(--text-secondary); margin-top:var(--space-sm);
 }
 .st-week .btn{height:36px; padding:0 16px; border-radius:var(--radius-btn); font-size:var(--fs-sm); flex:0 0 auto}
+
+/* 校历页周次条（v2.4.12）：底部一条学期进度，右侧空白不再空着；
+   辅导员最关心「还有几周放假」，进度条一眼可见，不额外占高度。 */
+.st-week.cal-week{position:relative; overflow:hidden; padding-bottom:calc(var(--space-md) + 2px)}
+.cal-week-bar{position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--line-2)}
+.cal-week-bar i{display:block; height:100%; background:var(--brand); border-radius:0 2px 2px 0; transition:width .3s}
+.cal-week-tag{
+  display:inline-block; margin-left:10px; vertical-align:3px;
+  font-size:var(--fs-xs); font-weight:500; line-height:20px; padding:0 8px;
+  border-radius:var(--radius-btn); color:var(--brand-deep); background:var(--brand-soft);
+}
 
 /* ══════════════════════════════════════════════════════════════════
    系统设置 / 个人中心 —— 按 12 条设计规范修正（v2.4.2）
@@ -5497,12 +5512,46 @@ async function deleteBackup(bid){
 /* ======== ④ 校历作息（v1.3） ========
    图片来自教务部官网 2026-2027 学年校历发布页（jwc.zuel.edu.cn/5822/list.htm，2026-06-03 发布），
    随包内置、离线可看；学校发布新校历后点「查看原文」核对最新版。 */
+/* 校历页周次条（v2.4.12）：把「现在是第几周、这一周是哪几天」搬到看校历的地方。
+   原来只有顶栏一个「第 N 周」，想知道这周对应哪几天还得回设置页。
+   数据仍然只有一份（S.semester），这里只做展示 + 就地打开同一个校准弹窗。 */
+function calWeekRange(raw){
+  const sem = S.semester || {};
+  if(!sem.start) return '';
+  const base = new Date(sem.start + 'T00:00:00');
+  if(isNaN(base)) return '';
+  const d1 = new Date(base.getTime() + (raw - 1) * 604800000);
+  const d2 = new Date(d1.getTime() + 518400000);
+  const md = d => (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+  return md(d1) + ' ~ ' + md(d2);
+}
 function renderCalendar(){
+  const w = semesterWeek();
+  const wName = w ? (w.raw < 1 ? '未开学' : (w.raw > w.weeks ? '假期中' : '第 ' + w.raw + ' 周')) : '未设置';
+  const wTag = w && w.raw >= 1
+    ? (w.raw > w.weeks ? '已放假' : (w.raw === w.weeks ? '最后一周' : '距放假 ' + (w.weeks - w.raw) + ' 周'))
+    : '';
+  const wPct = w ? Math.max(0, Math.min(100, Math.round(w.raw / w.weeks * 100))) : 0;
+  const wDesc = w
+    ? (w.raw < 1
+        ? '共 ' + w.weeks + ' 周 · 还没到开学日期 · 第 1 周从 ' + (S.semester.start || '') + ' 开始'
+        : w.raw > w.weeks
+          ? '共 ' + w.weeks + ' 周 · 已过完最后一周，显示「假期中」'
+          : '共 ' + w.weeks + ' 周 · 本周 ' + calWeekRange(w.raw))
+    : '还没设置学期开始日期，点右侧「校准周次」选一个';
   $('mainArea').innerHTML = `
   <div class="page-head">
     <div><div class="page-title">校历作息</div>
     <div class="page-sub">中南财经政法大学 2026-2027 学年校历 · 课堂时间表 · 来源：教务部官网（2026-06-03 发布）</div></div>
     <button class="btn" onclick="openLinkExternal('https://jwc.zuel.edu.cn/5822/list.htm')">查看原文 ↗</button>
+  </div>
+  <div class="st-week cal-week">
+    <div class="st-week-l">
+      <div class="st-week-n">${wName}${wTag ? `<span class="cal-week-tag">${esc(wTag)}</span>` : ''}</div>
+      <div class="st-week-d">${esc(wDesc)}</div>
+    </div>
+    <button class="btn" onclick="openWeekCalibrate()" title="把今天定为第 N 周，之后自动接着往后数">校准周次</button>
+    <div class="cal-week-bar"><i style="width:${wPct}%"></i></div>
   </div>
   <div class="cal-grid">
   <div class="card"><div class="card-body">
@@ -8543,9 +8592,11 @@ function barChart(data, opts={}){
   /* 每根柱子至少留 52px 才放得下 4 个汉字。手机上卡片只有 366 宽，
      12 个班级挤进来标签会糊成一团 —— 这里放宽画布，外层横向滚动。
      桌面端 chartWidth 一般已经大于这个下界，取 max 不影响原样。 */
-  /* 72px/根：中文班级名 5～6 个字，12px 字号要 60～72px 才不叠 */
-  const W = Math.max(200, Math.round(opts.width || 560), PL + PR + data.length * 72);
-  const H = 210, PT = 18, PB = 38;
+  /* v3.0 · Windows 端：标签拆两行（专业 / 班号），每根柱 48px 就够。
+     原来 72px/根 × 12 个 = 912px，卡片只有 710px，整块要横滑才能看全 ——
+     12 个班级是固定上限（一个辅导员带的班），不该靠滚动。 */
+  const W = Math.max(200, Math.round(opts.width || 560), PL + PR + data.length * 48);
+  const H = 210, PT = 18, PB = 46;
   const iw=W-PL-PR, ih=H-PT-PB;
   const max = Math.max(1, ...data.map(d=>d.value));
   const step = iw / data.length;
@@ -8574,8 +8625,14 @@ function barChart(data, opts={}){
       g += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" fill="none" stroke="none"><title>${esc(d.label)}：${d.value} 人（点击查看）</title></rect>`;
     }
     g += `<text x="${x+bw/2}" y="${y-7}" text-anchor="middle" class="bar-val">${d.value}</text>`;
-    const lab = String(d.label).length>6 ? String(d.label).slice(0,6)+'…' : d.label;
-    g += `<text x="${x+bw/2}" y="${H-16}" text-anchor="middle" class="axis-text">${esc(lab)}</text>`;
+    /* 标签拆两行：「俄语2401」→「俄语」+「2401」。中文与数字各占一行，
+       每行 2~4 字符，44px 柱宽放得下，不用截断也不用横滑。 */
+    const raw = String(d.label);
+    const m = raw.match(/^([^\d]+?)(\d.*)$/);
+    const l1 = m ? m[1] : raw;
+    const l2 = m ? m[2] : '';
+    g += `<text x="${x+bw/2}" y="${H-26}" text-anchor="middle" class="axis-text">${esc(l1)}</text>`;
+    if(l2) g += `<text x="${x+bw/2}" y="${H-12}" text-anchor="middle" class="axis-text">${esc(l2)}</text>`;
   });
   /* 包一层滚动容器：手机上一行放不下就横滑，桌面端它是普通块（撑满卡片） */
   return `<div class="chart-scroll"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"
