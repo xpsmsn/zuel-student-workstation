@@ -107,6 +107,22 @@ def main():
         (os.path.join(ROOT, "release", "install-notes.txt"), "install-notes.txt"),
         (os.path.join(ROOT, "shared", "templates", "student-template-full.xlsx"), "ZUEL-StudentWorkstation-Template.xlsx"),
     ]
+    # 安卓 WebView 轻量壳：本机构建的 APK 直接附在同一 Release（如需更新先跑 apps/android-webview/build.sh）
+    android_apk = os.path.join(ROOT, "apps", "android-webview", "鹿晓南工作台-Android-WebView.apk")
+    if os.path.isfile(android_apk):
+        # 从 build.sh 解析 --version-name（默认 2.4.11）
+        av = "2.4.11"
+        try:
+            bs = open(os.path.join(ROOT, "apps", "android-webview", "build.sh"), encoding="utf-8").read()
+            m = re.search(r"--version-name\s+([\w.\-]+)", bs)
+            if m:
+                av = m.group(1)
+        except OSError:
+            pass
+        files.append((android_apk, f"ZUEL-StudentWorkstation-Android-v{av}.apk"))
+    else:
+        print("⚠️ 没有找到安卓 APK（先跑 apps/android-webview/build.sh），这次跳过")
+
     # macOS 的 dmg 不在本机产出（Windows 编不出 Mac 程序），由 GitHub Actions 构建后下载过来。
     # 有就一起上传，没有只提醒、不中断（免得因为这个可选项把整个发布卡住）。
     mac = (

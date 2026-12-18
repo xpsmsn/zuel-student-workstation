@@ -31,3 +31,4 @@ GitHub 不支持中文文件名，附件用英文名，下载后按下表改名�
 | `ZUEL-StudentWorkstation-v2.8.3-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.3-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
 | `ZUEL-StudentWorkstation-Template.xlsx` | `student-template-full.xlsx` | **手里没有现成的表？** 填这张：50 列，只有姓名和学号必填 |
 | `install-notes.txt` | `安装说明.txt` | 打印版说明 |
+| `ZUEL-StudentWorkstation-Android-v2.4.11.apk` | `鹿晓南工作台-Android-WebView.apk` | **安卓手机**：Android 5.0+，约 1.7 MB；当前为 debug 签名，覆盖安装前先卸载旧版 |

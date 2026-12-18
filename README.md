@@ -25,7 +25,7 @@
 | Windows 10 / 11（64 位） | v2.8.3 | 单文件 HTML + 原生 JS，Tauri 套壳 | [GitHub Releases](https://github.com/xpsmsn/zuel-student-workstation/releases) 安装包 |
 | macOS（Intel / Apple 芯片通用） | v2.8.3 | 同上 | GitHub Releases 的 .dmg |
 | HarmonyOS NEXT | v1.0.2 | ArkTS / ArkUI 原生 | **已上架**华为应用市场，搜索「鹿晓南辅导员工作台」 |
-| Android 5.0+ | v2.4.11 | WebView 轻量壳，复用桌面版同一份 HTML | 本地 `build.sh` 出包，1.7 MB（暂未随 Release 发布） |
+| Android 5.0+ | v2.4.11 | WebView 轻量壳，复用桌面版同一份 HTML | GitHub Releases 附件 APK，约 1.7 MB（debug 签名） |
 | iOS | 构建中 | 同上，GitHub Actions 云端出包 | 未发布（等开发者证书签名） |
 
 浏览器里也能直接跑：双击 `shared/workstation.html` 即可（推荐 Chrome / Edge），数据格式与桌面版完全一致。
@@ -46,6 +46,7 @@
 | `ZUEL-StudentWorkstation-v2.8.3-macOS.dmg` | `ZUEL 辅导员工作台-v2.8.3-macOS.dmg` | **Mac**：把程序拖进「应用程序」。Intel 与 Apple 芯片（M 系列）通用 |
 | `ZUEL-StudentWorkstation-Template.xlsx` | `student-template-full.xlsx` | **手里没有现成的表？** 填这张：50 列，只有姓名和学号必填 |
 | `install-notes.txt` | `安装说明.txt` | 打印版说明 |
+| `ZUEL-StudentWorkstation-Android-v2.4.11.apk` | `鹿晓南工作台-Android-WebView.apk` | 安卓手机用户（debug 签名，装新版前先卸载旧版） |
 
 **运行环境**：Windows 10 / 11（64 位）；macOS 用 .dmg。程序自带界面运行环境，无需另外安装。
 
@@ -94,10 +95,10 @@
 - **三套主题**：浅色 / 暗黑 / 护眼，跟随系统深色模式；字号跟随系统放大
 - **扫码同步**：与鸿蒙版同一个入口——电脑上点「手机同步」出二维码，手机扫一下取数
 
-**怎么装**：APK 现在 1.7 MB，还没随 Release 发布——等换成正式签名再一起发。
-手上有源码的话，`cd apps/android-webview && bash build.sh` 就能出包，
-产物 `鹿晓南工作台-Android-WebView.apk` 传进手机安装即可
-（需在系统里允许「安装未知来源应用」）。
+**怎么装**：到 [Releases 页面](https://github.com/xpsmsn/zuel-student-workstation/releases) 下载
+`ZUEL-StudentWorkstation-Android-v2.4.11.apk`（改名成 `鹿晓南工作台-Android-WebView.apk` 即可），
+传进手机安装（需在系统里允许「安装未知来源应用」）。
+手上有源码的话，`cd apps/android-webview && bash build.sh` 也能本地出包。
 
 > 目前是 **debug 签名**——直接覆盖升级会失败，装新版前先卸载旧版。
 > 正式上架应用商店前会换成正式证书。
