@@ -1,6 +1,6 @@
 # 项目接续指引（PROJECT-HANDOFF）
 
-> **给新会话的你：先读完本文再动手。** 本文件记录截至 2026-12-15 的项目状态、已定决策、未完成事项与操作约定，避免跨会话丢失上下文。项目事实以本文件 + git 历史为准；校内政策、AGC 规则等外部信息按最新官方口径核验。
+> **给新会话的你：先读完本文再动手。** 本文件记录截至 2026-12-18 的项目状态、已定决策、未完成事项与操作约定，避免跨会话丢失上下文。项目事实以本文件 + git 历史为准；目录速查见 `AGENTS.md` 与 `docs/REPO-MAP.md`；校内政策、AGC 规则等外部信息按最新官方口径核验。
 
 ## 1. 项目是什么
 
@@ -8,9 +8,9 @@
 
 | 端 | 技术 | 当前版本 | 分发渠道 |
 |---|---|---|---|
-| 桌面版（Windows / macOS） | 单文件 HTML + 原生 JS，Tauri 套壳 | v2.8.1 | GitHub Releases（安装包附件） |
+| 桌面版（Windows / macOS） | 单文件 HTML + 原生 JS，Tauri 套壳 | v2.8.3 | GitHub Releases（安装包附件） |
 | 鸿蒙版（HarmonyOS NEXT） | ArkTS / ArkUI 原生 | v1.0.2 | AGC 邀请测试（.app 包，**不走 GitHub**） |
-| Android | WebView 轻量壳 + 独立移动界面层 + 手机原生化 + 学生详情页 | v2.4.1（1.52 MB，debug 签名，**未真机验证**） | 待定；构建见 `android-webview/README.md` |
+| Android | WebView 轻量壳 + 独立移动界面层 + 手机原生化 + 学生详情页 | v2.4.11（约 1.7 MB，debug 签名，**未真机验证**） | 待定；构建见 `apps/android-webview/README.md` |
 | iOS | ArkUI-X（同上） | 工程就绪，待 Mac 出包 | 见 docs/release/ios-build-guide.md |
 
 - 本地仓库根目录：`D:/Develop/Counselorworkstation`（2026-12-15 由用户从「辅导员工作台」手动改名）。
@@ -18,32 +18,45 @@
 - 品牌色 `#1E5A63`。鸿蒙版五页签：学生、日程、宿舍、内容库、我的。
 - 学生信息模板：50 列、8 组，仅姓名与学号必填。
 
-## 2. 目录结构（2026-12-15 重组 + 英文化后）
+## 2. 目录结构（2026-12-18 多端规范化重组）
+
+> 完整地图与 AI 协作约定见根目录 `AGENTS.md` 与 `docs/REPO-MAP.md`。
 
 ```
 Counselorworkstation/
-├── workstation.html            ← 桌面版产品本体（单文件，改界面改这个）
-├── index.html                  ← 跳转页，指向 workstation.html
-├── student-template-full.xlsx  ← 学生信息模板源文件（被 .build 脚本引用）
-├── user-manual.docx            ← 用户使用手册（被出包脚本引用）
-├── app/                        ← Tauri 桌面壳；app/src/index.html 由脚本生成，勿手改
-├── harmony/                    ← 鸿蒙工程（原 D:/Develop/luxiaonan-workstation-harmony 搬入）
-│   ├── entry/、AppScope/、scripts/、signing/（签名材料，不入库）、release-out/（.app 产物，不入库）
-│   └── 未来 .arkui-x/android、.arkui-x/ios 会生成在这里
-├── docs/
-│   ├── design/                 ← 视觉规范、评审整改记录；samples/（虚构数据样品图）；真机对照图已移出仓库（见 archive/privacy-removed-20261215/）
-│   ├── requirements/、reports/、references/、release/（含 privacy-policy.html、harmony-beta-release-guide.docx）
-├── store-assets/harmony/       ← 商店图标、素材、上架截图（截图不入库）、app-icons/
-├── release/                    ← 桌面版打包产物目录（install-notes.txt 在此）
-├── archive/                    ← 本地归档：比赛材料、旧版文档、docgen-scripts/、harmony-manual-backups/（7 个手工备份）。整体不入库
-├── .backup/harmony-premove-backup-20261215/  ← 鸿蒙工程搬家前完整备份（含签名材料），不入库
-├── .build/                     ← 构建/测试/出包脚本（sync/ pack/ test/ 入库；archive/ 本地保留）
-└── images/、assets/            ← 界面截图素材（不入库）、校徽源文件 school-badge.ico
+├── AGENTS.md                   ← AI 入口（先读）
+├── apps/
+│   ├── desktop/                ← Tauri 桌面壳（原 app/）；src/index.html 由脚本生成，勿手改
+│   ├── harmony/                ← 鸿蒙工程（ArkTS/ArkUI + .arkui-x 安卓/iOS 宿主）
+│   └── android-webview/        ← 安卓 WebView 轻量壳（免 Gradle；复用 shared/workstation.html）
+├── shared/
+│   ├── workstation.html        ← 三端共用的单文件产品本体（改界面改这个）
+│   ├── index.html              ← 浏览器跳转页
+│   ├── templates/student-template-full.xlsx
+│   └── manual/user-manual.docx
+├── scripts/                    ← 构建/测试/出包脚本（原 .build；sync/ pack/ test/）
+├── docs/                       ← design|requirements|reports|release + REPO-MAP.md
+├── store-assets/               ← 商店图标与素材（截图不入库）
+├── assets/                     ← 校徽源文件 school-badge.ico
+├── release/                    ← 桌面版打包产物（不入库）
+├── archive/                    ← 本地归档：旧构建、测试 exe、外部素材、历史备份（不入库）
+└── .github/workflows/          ← macOS / iOS 构建工作流
 ```
 
-**原位不动的功能文件**：`workstation.html`、`student-template-full.xlsx`、`user-manual.docx`、`release/`、`.build/` 脚本——它们被构建与出包链路引用，移动前必须先改引用。
+**构建脚本的相对位置**：`scripts/sync/build-desktop.js` 自动定位仓库根，读取 `shared/workstation.html` 并生成 `apps/desktop/src/index.html`；`scripts/pack/pack-release.py` 从 `apps/desktop/src-tauri/target/release` 取产物写入 `release/`。
 
-## 3. 2026-12-15 已完成的工作（git 可查）
+## 3. 历史已完成的工作（git 可查）
+
+### 2026-12-18：桌面端 v2.8.3 启动修复 + 多端目录重组
+
+- **移除启动期杀进程逻辑**：删掉 `has_orphan_webview2` / `kill_orphan_webview2`（全机进程枚举 + 隐藏启动命令行强杀 `msedgewebview2`），消除杀软「危险程序」拦截源。
+- **启动失败可见**：`Cargo.toml` 去掉 `panic = "abort"`；panic hook 弹原生 MessageBox 并写 `%TEMP%\zuel-workstation-error.log`；`.run()` 错误显式处理；托盘失败不再 panic。主窗口恢复 Tauri 标准自动创建（曾短暂用 `create:false` + `setup` 自建，实测只出托盘不出窗口，已回退）。
+- **目录重组**：`apps/{desktop,harmony,android-webview}`、`shared/{workstation.html,index.html,templates/,manual/}`、`.build/` → `scripts/`；测试 exe / 旧版 2.8.2 包 / dist / testdir / github-profile 素材移入 `archive/`（不入库）；根目录 3 份 docx 归入 `docs/design|reports/`。
+- **AI 文档**：新增 `AGENTS.md`、`docs/REPO-MAP.md`；README / DEVELOPING / QUICKSTART / scripts/README / 各子工程 README / 工作流路径同步更新。
+- 产物：`release/ZUEL 辅导员工作台-v2.8.3-{绿色版.exe,安装程序.exe,单位部署.msi}`（11:17 构建，仍未签名）。
+- 已知遗留：`test-library` / `test-v196` / `test-delete-backup` / `test-import` 仍有 HEAD 以来的既有失败；桌面产物无代码签名。
+
+### 2026-12-15：多端整合 + 路径英文化 + 隐私清理（git 可查）
 
 原 5 个未推送提交（3af4ca6 / efd861e / 3626788 / 76ef4f8 / dfe1cf4，含隐私截图）已重写为干净提交：
 
@@ -52,11 +65,11 @@ Counselorworkstation/
 | `57d9621` | 多端重组 + 路径英文化 + 隐私清理（合并自上述 5 个提交，隐私文件不再出现在任何待推送历史中） |
 | 后续提交 | README 重写为双平台版、DEVELOPING 补鸿蒙构建章节、CHANGELOG 补重组记录、本文件更新 |
 
-隐私清理明细（原件均本地留档于 `archive/privacy-removed-20261215/` 与 `.build/archive/`）：
+隐私清理明细（原件均本地留档于 `archive/privacy-removed-20261215/` 与 `archive/build-archive/`）：
 - comparisons/ 5 张真机截图 → archive/privacy-removed-20261215/comparisons/
 - visual-refactor-plan.docx 两张含真实师生信息的内嵌图 → 占位图（原件同目录留档）；
   redesign-review-issues.docx 内嵌图经逐张核验为虚构样品与空日程页，未动
-- verify-real.js（写死真实学号/姓名/成绩）→ .build/archive/verify-real.js
+- verify-real.js（写死真实学号/姓名/成绩）→ archive/build-archive/verify-real.js
 - workstation.html 注释中 2 处真实学号、test-v196.js 中真实同事姓名 → 虚构示例
 - docs/design/assets/ 与 samples/ 全部图片逐张核验为虚构演示数据，可公开
 
@@ -64,12 +77,12 @@ Counselorworkstation/
 仓库简介已改为双平台表述，topics 已加 harmonyos/arkts/arkui/tauri/offline-first/student-management。
 个人主页仓库 xpsmsn/xpsmsn 已同步改版（pin 展板 + 数字面板 + 贪吃蛇），snake.yml 工作流已部署并跑通，动画每日自动刷新。
 
-验证过的链路：`node .build/sync/build-desktop.js` 正常生成桌面版；`.build/test/read-xlsx.py` 正常读模板；鸿蒙构建脚本全用相对路径，DevEco 装在 `D:/Develop/DevEco Studio`。
+验证过的链路：`node scripts/sync/build-desktop.js` 正常生成桌面版；`scripts/test/read-xlsx.py` 正常读模板；鸿蒙构建脚本全用相对路径，DevEco 装在 `D:/Develop/DevEco Studio`。
 注意：test-v196 / test-library / test-import 在 HEAD 上本就有失败项与 lsGet 报错（脱敏前后一致，非本次改动引入），待修。
 
 ## 4. 已定决策与约定（不要推翻重来）
 
-1. **多端路线 = ArkUI-X**：复用现有 ArkTS/ArkUI 代码，安卓/iOS 宿主工程自动生成在 harmony/.arkui-x/ 下。不选 Flutter（重写成本不划算）。iOS 出包必须有 macOS + Xcode + Apple 开发者账号；安卓 APK 可在 Windows 构建。迁移第一步是 `ace modify` + `ace analysis` 量化不支持的 API。
+1. **多端路线 = ArkUI-X**：复用现有 ArkTS/ArkUI 代码，安卓/iOS 宿主工程自动生成在 apps/harmony/.arkui-x/ 下。不选 Flutter（重写成本不划算）。iOS 出包必须有 macOS + Xcode + Apple 开发者账号；安卓 APK 可在 Windows 构建。迁移第一步是 `ace modify` + `ace analysis` 量化不支持的 API。
 2. **隐私红线**（仓库公开）：signing/（密钥密码）、agconnect-services.json、release-out/、images/、上架截图、商店原图、archive/、.backup/、.scratch/ 一律不入库，.gitignore 已覆盖。真实学生数据绝不进 git。
 3. **中文保留范围**：界面显示名、报告正文、用户下载/导出拿到的文件名（应用内导出模板仍叫「学生信息模板（全量版）.xlsx」，见 workstation.html 的 TPL_XLSX_NAME 与 MineTab.ets 的 newFileNames）——这些是给人看的文案，不是开发路径，**不要英文化**。
 4. **鸿蒙分发**：.app 上传 AGC「软件包管理」，走邀请测试；GitHub Releases 只放桌面版安装包。
@@ -92,11 +105,11 @@ Counselorworkstation/
 - 邀测流程未走完：实名 → AGC 建应用 → 证书 Profile → 传 .app。
 
 ### 5.3 多端开发（2026-12-15 已启动，详见 docs/reports/arkui-x-android-ios-report.md）
-- **安卓 APK 已在本机构建成功**：`harmony/release-out/android/鹿晓南工作台-Android-1.0.2.apk`（arm64，debug 签名，未真机验证）。构建：`cd harmony && bash scripts/build-android.sh`。
+- 鸿蒙 APK 构建脚本仍保留：`cd apps/harmony && bash scripts/build-android.sh`（产物在 `apps/harmony/release-out/`，未入库）。
 - 环境：ArkUI-X SDK 6.1.1.100（API 24）在 `C:/Users/xpsms/AppData/Local/ArkUI-X/Sdk/24`；JDK17 `D:/Develop/jdk-17`；Android SDK `D:/Android/sdk`；ace 配置与坑位见报告第 2 节。
 - 代码适配：新增 `common/Platform.ets`（桥接 + 剪贴板），UiHelper/三个 Tab/MineTab 小改；鸿蒙回归构建已通过。安卓原生桥 `WorkstationBridge.java` 已实现（复制/打开链接/拨号）。
 - **iOS**：宿主工程已定制（Bundle ID/应用名/图标/版本），Windows 无法编译；脚本 `scripts/build-ios.sh` + 指南 `docs/release/ios-build-guide.md` 已备好，OC 版桥接待补。
-- **路线变更（2026-12-15 夜）**：ArkUI-X 安卓包 57 MB、相机/浏览器打不开，已改走「WebView 轻量壳」——`android-webview/`，APK **1.46 MB（减重 97.4%）**，界面与桌面端共用根目录 `workstation.html`。ArkUI-X 路线保留在 `harmony/` 备查，安卓不再用它出包。
+- **路线变更（2026-12-15 夜）**：ArkUI-X 安卓包 57 MB、相机/浏览器打不开，已改走「WebView 轻量壳」——`apps/android-webview/`，APK **1.46 MB（减重 97.4%）**，界面与桌面端共用 `shared/workstation.html`。ArkUI-X 路线保留在 `apps/harmony/` 备查，安卓不再用它出包。
 - 安卓 1.2.0 已补交互：分层返回、启动占位与失败页、导出结果条（打开/所在目录）、存储权限后移、导入忙碌态、数据降级提示、相机失败恢复路径、同步覆盖可撤销、同名导出不覆盖。回归 52 项断言通过（chromium + stub 原生桥），**真机仍未验证**。
 - 待办：安卓真机验证（优先）、正式签名（当前 debug）、iOS 出包（CI 第 6 轮为平台侧失败，需重跑）。安卓/iOS 暂无首启隐私弹窗，上架前按渠道要求补。
 
@@ -104,6 +117,6 @@ Counselorworkstation/
 
 1. 读本文件 → `git log --oneline -8` 与 `git status` 核对现状。
 2. 涉及推送：先过 5.1 隐私门禁，推送=公开，必须用户明确同意。
-3. 改桌面界面：先读 `docs/design/visual-design-spec.md`（字阶/圆角/色彩/焦点硬约束）；改完跑 `node .build/sync/build-desktop.js`。
-4. 改鸿蒙：DevEco 打开 harmony/；真机安装用 `bash harmony/scripts/build-and-install.sh`；出上架包用 `bash harmony/scripts/build-release.sh`（签名材料在 harmony/signing/release/，勿提交勿外传）。
+3. 改桌面界面：先读 `docs/design/visual-design-spec.md`（字阶/圆角/色彩/焦点硬约束）；只改 `shared/workstation.html`，改完跑 `node scripts/sync/build-desktop.js`。
+4. 改鸿蒙：DevEco 打开 apps/harmony/；真机安装用 `bash apps/harmony/scripts/build-and-install.sh`；出上架包用 `bash apps/harmony/scripts/build-release.sh`（签名材料在 apps/harmony/signing/release/，勿提交勿外传）。
 5. 用户偏好：反馈意见口语化、不用专业词汇、不加标题；交付物给可点击的文件链接；用户可能移动文件，处理前先确认实际位置。

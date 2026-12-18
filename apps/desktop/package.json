@@ -1,0 +1,15 @@
+{
+  "name": "zuel-student-workstation",
+  "private": true,
+  "version": "2.8.3",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "sync": "node ../../scripts/sync/build-desktop.js",
+    "build": "node ../../scripts/sync/sync-version.js && node ../../scripts/sync/build-desktop.js && tauri build",
+    "version:sync": "node ../../scripts/sync/sync-version.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

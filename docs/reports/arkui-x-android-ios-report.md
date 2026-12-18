@@ -7,7 +7,7 @@
 | 事项 | 结果 |
 | --- | --- |
 | 技术路线 | ArkUI-X（复用鸿蒙 ArkTS/ArkUI 代码，约 1 万行业务代码零重写） |
-| 安卓 APK | 已产出：`harmony/release-out/android/鹿晓南工作台-Android-1.0.2.apk`（约 57 MB，arm64-v8a，debug 签名） |
+| 安卓 APK | 已产出：`apps/harmony/release-out/android/鹿晓南工作台-Android-1.0.2.apk`（约 57 MB，arm64-v8a，debug 签名） |
 | 鸿蒙回归 | 改动后鸿蒙 release HAP 重新构建通过，原功能不受影响 |
 | iOS | 宿主工程已定制（Bundle ID / 应用名 / 图标 / 版本号），Windows 无法编译，构建脚本与指南已备好 |
 | 真机验证 | **未做**（本机无安卓设备连接，无 Mac）。APK 只验证了「能编译打包」，没验证「能跑」 |
@@ -27,7 +27,7 @@
 1. **hvigor 版本推断表只到 API 23**：DevEco 26 的 hvigor 会索要 ArkUI-X 26 Beta SDK。解法：用 API 24 SDK + 环境变量 `ARKUIX_SDK_HOME` + `source-dir` 垫片（`AppData/Local/ArkUI-X/source-shim`，junction 指向 Sdk/24）强制引擎路径。
 2. **DevEco 的 sdk 目录不可写**：许可与 junction 垫片放在 `AppData/Local/ArkUI-X/` 下（hos-sdk / ohos-sdk junction 指向 DevEco sdk）。
 3. **SDK 许可**：ArkUI-X SDK 为 Apache-2.0 许可，已在 `Sdk/licenses/LICENSE.sha256` 写入哈希表示接受（代用户操作，特此披露）。
-4. **ace 24 调用工程内 `.\\hvigorw`**：原工程不带包装器，已补 `harmony/hvigorw` 与 `hvigorw.bat`（转发给 DevEco 自带 hvigorw）。
+4. **ace 24 调用工程内 `.\\hvigorw`**：原工程不带包装器，已补 `apps/harmony/hvigorw` 与 `hvigorw.bat`（转发给 DevEco 自带 hvigorw）。
 5. **ace 不替换已有工程的占位符**：`packageName / appName / ArkUIInstanceName / bundleIdentifier` 等需手工替换（本次已替换完毕，详见第 4 节）。
 6. **crossplatform 开关影响鸿蒙构建**：`.arkui-x/arkui-x-config.json5` 的 `crossplatform: true` 会让鸿蒙正常构建也做跨平台 API 检查，导致鸿蒙专用的 EntryBackupAbility 报错。现由 `cross_swap.py` 自动切换：安卓构建时 true，结束还原 false。
 7. **hvigor 缓存会记住旧开关**：切换后若仍报跨平台错误，清 `.hvigor/cache` 与 `entry/build` 再构建。
@@ -66,7 +66,7 @@
 - Bundle ID `com.luxiaonan.counselorworkstation`，显示名「鹿晓南辅导员工作台」，版本 1.0.2(1000002)。
 - AppIcon 全套 18 档已生成（品牌色打底、无 alpha，符合 App Store 要求）。
 - **尚未实现 OC 版 WorkstationBridge**：复制/打开链接/拨号在 iOS 上会走失败提示，需后续在 Mac 上补齐（参考安卓端实现）。
-- 构建脚本 `harmony/scripts/build-ios.sh`（simulator / nosign / release 三档），指南 `docs/release/ios-build-guide.md`。
+- 构建脚本 `apps/harmony/scripts/build-ios.sh`（simulator / nosign / release 三档），指南 `docs/release/ios-build-guide.md`。
 
 ## 5. 构建方式（Windows，安卓）
 

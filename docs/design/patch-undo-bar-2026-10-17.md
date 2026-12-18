@@ -3,7 +3,7 @@
 > 用户报告原文：「撤销条 鼠标移上去 会右移 而且貌似有两个提示 有遮挡的情况 检查一下。」
 >
 > 结论：两个都是真 bug，都在 CSS / 提示策略层，与第二轮加的可访问性属性无关。
-> 已修，落点 `workstation.html`（源）+ 重建产物 `app/src/index.html`。
+> 已修，落点 `workstation.html`（源）+ 重建产物 `apps/desktop/src/index.html`。
 
 ---
 

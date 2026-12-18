@@ -1,59 +1,49 @@
 # ============================================================
 # 中南大学生工作台 · Git 忽略清单
 # 原则：只把「人写的东西」进版本库；能重新生成的、体积大的、二进制的都不进。
+# 目录规范见根目录 AGENTS.md / docs/REPO-MAP.md
 # ============================================================
 
 # ---- 依赖与构建产物（可重新生成，体积巨大）----
 node_modules/
-app/src-tauri/target/
-app/src-tauri/gen/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
 target/
-# 下面这个由 node .build/build-desktop.js 从原型生成，不进库
-app/src/index.html
+# 由 node scripts/sync/build-desktop.js 从 shared/workstation.html 生成，不进库
+apps/desktop/src/index.html
+apps/desktop/src/index.html.bak*
 
 # ---- Rust 工具链与早期实验工程（本机另有 D:\Rust，与项目无关）----
-.build/tauri-probe/
-.build/rust-1.98.1-x86_64-pc-windows-msvc/
-.build/rust.tar.xz
-.build/rustup-init.exe
+scripts/tauri-probe/
+scripts/rust-1.98.1-x86_64-pc-windows-msvc/
+scripts/rust.tar.xz
+scripts/rustup-init.exe
 
-# ---- .build：按职能分目录（sync / pack / test）+ archive 本地保留 ----
-# 4 个子目录：3 个入库（脚本），1 个本地保留（archive）
-.build/pack/                 # 出包 / 发布脚本 → 入库
-.build/sync/                 # 桌面版同步 / 版本号 → 入库
-.build/test/                 # 所有测试 → 入库
-.build/README.md             # 子目录结构 + 调用关系图 → 入库
-.build/manual-chapters.md    # 手册章节（构建原料）→ 入库
-.build/manual-full.md        # 手册全文 → 入库
-.build/release-notes.md      # 发布说明 → 入库
-.build/sites.json            # 多学校适配站点表 → 入库
-# archive/ 是历史残留 + 旧版本工作进度备份（合计 9.8 MB），
-# 仅本地保留，不入库——理由见 .build/README.md
-.build/archive/
-# 其余 .build/*（截图、GIF、构建日志、一次性脚本）依旧不进库：
-.build/*.png
-.build/*.gif
-.build/*.log
-.build/.last-*
-.build/shot-*.js
-.build/render-v*.js
-.build/verify-v*.js
-.build/manual-v[0-9]*.md
-.build/备用-*.exe
-.build/.acl-fix/
+# ---- scripts/ 过程产物（截图、GIF、构建日志、一次性脚本）不入库 ----
+scripts/*.png
+scripts/*.gif
+scripts/*.log
+scripts/.last-*
+scripts/shot-*.js
+scripts/render-v*.js
+scripts/verify-v*.js
+scripts/manual-v[0-9]*.md
+scripts/备用-*.exe
+scripts/.acl-fix/
+scripts/archive/
 
 # ---- 安装包：走 GitHub Release，不进仓库（二进制会让仓库迅速膨胀）----
 release/*.exe
 release/*.msi
 release/*.dmg
+dist/
+testdir/
 
 # ---- 本机会话数据 ----
 .workbuddy/
 
-# ---- 整改过程留档 / 核验临时产物（2026-10-17 加入）----
-# .backup/：每轮整改前的原型与产物快照，仅本机用于回滚，合计约 10 MB
+# ---- 整改过程留档 / 核验临时产物 ----
 .backup/
-# .verify/ 下的核验脚本本身可以入库，但跑出来的临时文件不入
 .verify/probe.html
 .verify/probe-dom.html
 .verify/prof/
@@ -71,27 +61,18 @@ Thumbs.db
 desktop.ini
 *.tmp
 
-# ---- AI 学工汇报材料（与工作台项目无关，任务完成可整体删除）----
-_AI学工汇报/
-
-
-# ---- 重构新增：架构基础设施（必须入库，否则别人无法构建）----
-# 反过来：baseline/ 也要入库 —— 它是 --verify 的比对基准
+# ---- 其他工作区脚手架 ----
 .tmp/
-
-# ---- .build 下的过程产物（2026-10-03 清理，已并入上面统一规则）----
-
-# JiuwenSwarm runtime file operation logs
 .agent_history/
-
-# ---- 重构工程 zuel-workstation-next（2026-10-05 入仓隔离）----
-# 工程本体由用户手动 git add；构建产物 + 第三方库不进入版本库
-# （src/ tests/ build/ harness/ docs/ package.json 等由开发者按需提交）
-D:\Develop\zuel-workstation-next\dist/
-D:\Develop\zuel-workstation-next\vendor/
-D:\Develop\zuel-workstation-next\bundle.err
-
-# ---- OfficeClaw / OfficeAce 工作区脚手架（仅出现在被它打开的 workspace）----
+.team/
+.scratch/
+.bash-output/
+.hvigor/
+.sandbox-bg/
+.wpscomate/
+2914106142940917/
+5428282669052585/
+_AI学工汇报/
 agents/
 context/
 memory/
@@ -106,25 +87,8 @@ IDENTITY.md
 SOUL.md
 USER.md
 
-# ---- 重构的多 agent 协作工作区（设计文档 / 中间产物 / t1…t15 任务稿）----
-.team/
-
-# ---- 会话过程目录（含真实学生数据备份，绝不入库）----
-.scratch/
-
-# ---- 工具与运行期产物（非人写，不入库）----
-.bash-output/
-.hvigor/
-.sandbox-bg/
-.wpscomate/
-2914106142940917/
-
 # ---- 截图素材（可能含真实学生数据，不入库）----
 images/
-# ---- 生成物残留 ----
-app/src/index.html.bak*
-5428282669052585/
-.build/mac-dl/
 
 # ---- 上架素材（含未经处理的原始截图，不入库）----
 store-screenshots/
@@ -132,16 +96,17 @@ store-screenshots-9x16/
 store-shot-*.jpg
 store-icon-*.png
 *.bak-link
-# ---- 2026-12-15 多端整合重组 ----
-# archive/：本地归档（比赛材料、旧版文档、过程脚本、鸿蒙手工备份），不入库
+
+# ---- 归档：本地保留，不入库（旧版文档、测试构建、旧构建、外部素材）----
 archive/
-# harmony/：鸿蒙工程已并入本仓库；其内部 .gitignore 继续生效
-# （signing 签名材料、agconnect-services.json、build、.hvigor、.idea 均已被其忽略）
+
+# ---- 鸿蒙工程：签名材料、agconnect-services.json、build、.hvigor、.idea 由其内部 .gitignore 忽略 ----
 # 发布产物 .app 走 AGC 上传，不进仓库：
-harmony/release-out/
-# 安卓轻量壳：构建中间物与产物不入库
-android-webview/build/
-android-webview/*.apk
-android-webview/assets/workstation.html
-android-webview/assets/vendor-jsqr.js
-android-webview/*.idsig
+apps/harmony/release-out/
+
+# ---- 安卓轻量壳：构建中间物与产物不入库 ----
+apps/android-webview/build/
+apps/android-webview/*.apk
+apps/android-webview/*.idsig
+apps/android-webview/assets/workstation.html
+apps/android-webview/assets/vendor-jsqr.js

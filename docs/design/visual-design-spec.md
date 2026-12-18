@@ -4,7 +4,7 @@
 > 这是辅导员定的硬性规则，不是建议 —— 违反其中任何一条都算不合格。
 >
 > **适用范围**：`workstation.html`（单文件原型）与 `app/`（桌面版），
-> 二者由 `.build/sync/build-desktop.js` 同步，视觉规则同样适用。
+> 二者由 `scripts/sync/build-desktop.js` 同步，视觉规则同样适用。
 
 ---
 
@@ -340,4 +340,4 @@ hover 时被改成 `none` 与 `translateY(0)` 视觉等价，不会跳。
 | 2026-10-17 | 第一轮可访问性整改：第 7 条色板换成按 WCAG AA 算过的值（含暗色/护眼主题），新增对比度底线表与「改色必须复核」要求；第 8 条「取消外发光 outline」作废，改为「键盘焦点必须可见 + 尊重 prefers-reduced-motion」。依据 `docs/design/ui-review-2026-10-17.md`。 |
 | 2026-10-17 | 第二轮键盘与语义整改：新增第 14 条「键盘与语义」——`onclick` 非原生元素必须可 Tab 可 Enter、表格行只加 `tabindex` 不抢 `role`、`tr/td` 焦点环用 inset `box-shadow`、对话框必须 `role/aria-modal/焦点陷阱/Esc/焦点归还`、toast 与撤销条 `aria-live` 挂在文字节点而非按钮容器上。依据同评审 P0-① / P0-④。 |
 | 2026-10-17 | 第三轮前的补丁：新增第 15 条「底部浮层」——同锚点提示必须堆进 `.toast-stack`、同一次操作只出一条确认提示、固定浮层禁用 `transform` 居中（历史规则 `[class]:hover{transform:none}` 会抹掉居中位移，导致 hover 右移半个身位）。修复用户报的「撤销条鼠标移上去会右移 + 两个提示遮挡」。 |
-| 2026-10-17 | 第三轮设计系统收敛（依据同评审 P2-1 / P1-1 / P1-2 / P1-4 / P1-5 / P1-8 / P2-4 / P2-5）：第 6 条改为 5 档字阶令牌（`--fs-xs/sm/lg/xl/ico`）+ 字重只有 400/600 + 字体栈删掉没打包的 Inter；第 5 条补「圆角只剩 0/6/12/50% + 令牌，999px 药丸归一为 6px」；第 7 条新增 `--accent-solid` 拆分（实心底用它，文字用 `--accent`）并撤掉「已知残留」；第 13 条补窄屏卡片工具条、首列粘住、圈码级别标记、chip 可访问名要求。`app/src/index.html` 是重建产物，改动一律落在原型 `workstation.html` 后跑 `node .build/sync/build-desktop.js`。详见 `docs/design/round3-design-system-2026-10-17.md`。 |
+| 2026-10-17 | 第三轮设计系统收敛（依据同评审 P2-1 / P1-1 / P1-2 / P1-4 / P1-5 / P1-8 / P2-4 / P2-5）：第 6 条改为 5 档字阶令牌（`--fs-xs/sm/lg/xl/ico`）+ 字重只有 400/600 + 字体栈删掉没打包的 Inter；第 5 条补「圆角只剩 0/6/12/50% + 令牌，999px 药丸归一为 6px」；第 7 条新增 `--accent-solid` 拆分（实心底用它，文字用 `--accent`）并撤掉「已知残留」；第 13 条补窄屏卡片工具条、首列粘住、圈码级别标记、chip 可访问名要求。`apps/desktop/src/index.html` 是重建产物，改动一律落在原型 `workstation.html` 后跑 `node scripts/sync/build-desktop.js`。详见 `docs/design/round3-design-system-2026-10-17.md`。 |

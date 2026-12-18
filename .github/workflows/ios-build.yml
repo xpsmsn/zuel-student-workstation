@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'harmony/**'
+      - 'apps/harmony/**'
       - '.github/workflows/ios-build.yml'
 
 jobs:
@@ -35,7 +35,7 @@ jobs:
           key: arkui-x-ci-mac-arm64-6.1.1.100-oh26-v1
 
       - name: Setup ArkUI-X environment
-        run: bash harmony/scripts/ci/setup-macos.sh
+        run: bash apps/harmony/scripts/ci/setup-macos.sh
 
       - name: Show Xcode version
         run: |
@@ -43,7 +43,7 @@ jobs:
           xcrun simctl list runtimes | head -10
 
       - name: Build iOS simulator app
-        working-directory: harmony
+        working-directory: apps/harmony
         env:
           ARKUIX_SDK_HOME: /Users/runner/arkui-x-ci/Sdk
         run: |
@@ -62,7 +62,7 @@ jobs:
 
       - name: Locate artifacts
         if: always()
-        working-directory: harmony
+        working-directory: apps/harmony
         run: |
           find .arkui-x/ios -maxdepth 4 \( -name "*.app" -o -name "*.ipa" \) 2>/dev/null || true
           ls -la .arkui-x/ios/build 2>/dev/null || true
@@ -73,8 +73,8 @@ jobs:
         with:
           name: ios-simulator-app
           path: |
-            harmony/.arkui-x/ios/build/**/*.app
-            harmony/.arkui-x/ios/build/**/*.ipa
+            apps/harmony/.arkui-x/ios/build/**/*.app
+            apps/harmony/.arkui-x/ios/build/**/*.ipa
             build-ios-ci.log
             ace-check-ci.log
           if-no-files-found: warn

@@ -1,6 +1,6 @@
 # 第 2 轮整改：键盘可达 + 对话框与提示语义
 
-- **整改对象**：`workstation.html`（真·源文件）→ 构建产物 `app/src/index.html`（随包发布的就是它）
+- **整改对象**：`workstation.html`（真·源文件）→ 构建产物 `apps/desktop/src/index.html`（随包发布的就是它）
 - **对应评审条目**：`docs/design/ui-review-2026-10-17.md` 的 **P0-①（div+onclick 键盘到不了）** 与 **P0-④（撤销条/confirm/toast 缺语义）**
 - **日期**：2026-10-17
 - **状态**：已实施，已进源文件（原型 2,550,175 字节；构建产物 2,553,328 字节）
@@ -13,7 +13,7 @@
 
 改动分三处，**没有动任何一条已有的业务渲染函数**。
 
-| # | 位置（构建产物 `app/src/index.html` 行号） | 改动 | 为什么 |
+| # | 位置（构建产物 `apps/desktop/src/index.html` 行号） | 改动 | 为什么 |
 |---|---|---|---|
 | 1 | `2745` `#undoBar` / `2750` `#toast` | `#undoMsg`、`#toast` 补 `role="status" aria-live="polite"`；`#undoBar` 补 `role="region" aria-label`；`.undo-close` 补 `aria-label` | 撤销条与提示出现时，读屏用户此前完全不知道发生了什么 |
 | 2 | 追加进 `<style id="round1-a11y">`（`2615` 起，本轮新增段 `2670`–`2688`） | `tr[data-kbd="1"]:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}` 等 5 条 | 表格行/单元格的 `outline` 在 Chromium 上不可靠，会被相邻单元格盖住 |
@@ -222,10 +222,10 @@ bbox: x 463–727, y 19–31   ← 顶栏「金句」轮播那一行
 
 ## ⑥ 顺带修正：改的到底是哪份文件
 
-本轮之前的所有改动都落在 `app/src/index.html`。**这是错的**：该文件是构建产物，
+本轮之前的所有改动都落在 `apps/desktop/src/index.html`。**这是错的**：该文件是构建产物，
 
 ```
-workstation.html  --(.build/sync/build-desktop.js)-->  app/src/index.html
+workstation.html  --(scripts/sync/build-desktop.js)-->  apps/desktop/src/index.html
                        注入桌面适配层（导出落地 / 外链走系统浏览器 / 关右键菜单）
 ```
 

@@ -49,27 +49,27 @@ jobs:
       - name: 缓存 Rust 编译产物
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: app/src-tauri
+          workspaces: apps/desktop/src-tauri
 
       - name: 装前端依赖
-        working-directory: app
+        working-directory: apps/desktop
         run: npm ci
 
       - name: 生成前端页面
-        # app/src/index.html 是自动生成的、不进版本库，必须先由原型生成出来，
+        # apps/desktop/src/index.html 是自动生成的、不进版本库，必须先由原型生成出来，
         # 否则 tauri build 会把一个空的 / 旧的前端打进包里
-        working-directory: app
+        working-directory: apps/desktop
         run: npm run sync
 
       - name: 核对前端已生成
-        working-directory: app
+        working-directory: apps/desktop
         run: |
           test -s src/index.html || { echo "::error::src/index.html 没生成或为空"; exit 1; }
           echo "前端大小：$(wc -c < src/index.html) 字节"
           grep -o "APP_VER = '[^']*'" src/index.html || true
 
       - name: 构建（通用二进制 + dmg）
-        working-directory: app
+        working-directory: apps/desktop
         env:
           # 没有 Apple 开发者证书 → 用 "-" 做临时签名。
           # 不签名的话 Apple 芯片上根本起不来（arm64 要求至少有临时签名）。
@@ -77,7 +77,7 @@ jobs:
         run: npx tauri build --target universal-apple-darwin
 
       - name: 检查产物
-        working-directory: app
+        working-directory: apps/desktop
         run: |
           set -e
           BASE=src-tauri/target/universal-apple-darwin/release/bundle
@@ -94,11 +94,11 @@ jobs:
         with:
           name: macos-dmg
           if-no-files-found: error
-          path: app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
 
       - name: 改名并挂到 Release
         # GitHub 不吃中文文件名，换成英文名再传，下载说明里写清改成什么
-        working-directory: app
+        working-directory: apps/desktop
         run: |
           set -e
           SRC=$(find src-tauri/target/universal-apple-darwin/release/bundle/dmg -name '*.dmg' | head -1)

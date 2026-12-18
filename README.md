@@ -1,7 +1,7 @@
 # ZUEL 辅导员工作台
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-1E5A63)](LICENSE)
-[![Desktop](https://img.shields.io/badge/桌面版-v2.8.1-1E5A63)](https://github.com/xpsmsn/zuel-student-workstation/releases)
+[![Desktop](https://img.shields.io/badge/桌面版-v2.8.3-1E5A63)](https://github.com/xpsmsn/zuel-student-workstation/releases)
 [![Android](https://img.shields.io/badge/安卓版-v2.4.11-1E5A63)](#-安卓版android-50)
 [![HarmonyOS](https://img.shields.io/badge/鸿蒙版-v1.0.2-1E5A63)](#-鸿蒙版harmonyos-next)
 [![Platforms](https://img.shields.io/badge/平台-Windows%20%7C%20macOS%20%7C%20Android%20%7C%20HarmonyOS-1E5A63)](#-平台支持)
@@ -22,13 +22,13 @@
 
 | 平台 | 当前版本 | 技术 | 获取方式 |
 |---|---|---|---|
-| Windows 10 / 11（64 位） | v2.8.1 | 单文件 HTML + 原生 JS，Tauri 套壳 | [GitHub Releases](https://github.com/xpsmsn/zuel-student-workstation/releases) 安装包 |
-| macOS（Intel / Apple 芯片通用） | v2.8.1 | 同上 | GitHub Releases 的 .dmg |
+| Windows 10 / 11（64 位） | v2.8.3 | 单文件 HTML + 原生 JS，Tauri 套壳 | [GitHub Releases](https://github.com/xpsmsn/zuel-student-workstation/releases) 安装包 |
+| macOS（Intel / Apple 芯片通用） | v2.8.3 | 同上 | GitHub Releases 的 .dmg |
 | HarmonyOS NEXT | v1.0.2 | ArkTS / ArkUI 原生 | **已上架**华为应用市场，搜索「鹿晓南辅导员工作台」 |
 | Android 5.0+ | v2.4.11 | WebView 轻量壳，复用桌面版同一份 HTML | 本地 `build.sh` 出包，1.7 MB（暂未随 Release 发布） |
 | iOS | 构建中 | 同上，GitHub Actions 云端出包 | 未发布（等开发者证书签名） |
 
-浏览器里也能直接跑：双击 `workstation.html` 即可（推荐 Chrome / Edge），数据格式与桌面版完全一致。
+浏览器里也能直接跑：双击 `shared/workstation.html` 即可（推荐 Chrome / Edge），数据格式与桌面版完全一致。
 
 ---
 
@@ -40,10 +40,10 @@
 
 | 附件（下载得到的名字） | 改名成 | 适合谁 |
 |---|---|---|
-| `ZUEL-StudentWorkstation-v2.8.1-Setup.exe` | `ZUEL 辅导员工作台-v2.8.1-安装程序.exe` | **多数人选这个**：双击按向导装，装完桌面 / 开始菜单可启动，不需要管理员权限 |
-| `ZUEL-StudentWorkstation-v2.8.1-Portable.exe` | `ZUEL 辅导员工作台-v2.8.1-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
-| `ZUEL-StudentWorkstation-v2.8.1-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.1-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
-| `ZUEL-StudentWorkstation-v2.8.1-macOS.dmg` | `ZUEL 辅导员工作台-v2.8.1-macOS.dmg` | **Mac**：把程序拖进「应用程序」。Intel 与 Apple 芯片（M 系列）通用 |
+| `ZUEL-StudentWorkstation-v2.8.3-Setup.exe` | `ZUEL 辅导员工作台-v2.8.3-安装程序.exe` | **多数人选这个**：双击按向导装，装完桌面 / 开始菜单可启动，不需要管理员权限 |
+| `ZUEL-StudentWorkstation-v2.8.3-Portable.exe` | `ZUEL 辅导员工作台-v2.8.3-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
+| `ZUEL-StudentWorkstation-v2.8.3-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.3-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
+| `ZUEL-StudentWorkstation-v2.8.3-macOS.dmg` | `ZUEL 辅导员工作台-v2.8.3-macOS.dmg` | **Mac**：把程序拖进「应用程序」。Intel 与 Apple 芯片（M 系列）通用 |
 | `ZUEL-StudentWorkstation-Template.xlsx` | `student-template-full.xlsx` | **手里没有现成的表？** 填这张：50 列，只有姓名和学号必填 |
 | `install-notes.txt` | `安装说明.txt` | 打印版说明 |
 
@@ -81,8 +81,8 @@
 
 ## 📲 安卓版（Android 5.0+）
 
-和鸿蒙版是同一个 App 的两套实现：界面还是 `workstation.html` 那一份，装进原生壳里，
-外面补一层专为手机重做的界面（`android-webview/assets/mobile/`）。
+和鸿蒙版是同一个 App 的两套实现：界面还是 `shared/workstation.html` 那一份，装进原生壳里，
+外面补一层专为手机重做的界面（`apps/android-webview/assets/mobile/`）。
 
 - **体积**：APK **1.7 MB**，不含任何 `.so`，armv7 / arm64 / x86 全支持
 - **五个页签**：学生 · 日程 · 宿舍 · 内容库 · 我的，与鸿蒙版同一套信息架构
@@ -95,7 +95,7 @@
 - **扫码同步**：与鸿蒙版同一个入口——电脑上点「手机同步」出二维码，手机扫一下取数
 
 **怎么装**：APK 现在 1.7 MB，还没随 Release 发布——等换成正式签名再一起发。
-手上有源码的话，`cd android-webview && bash build.sh` 就能出包，
+手上有源码的话，`cd apps/android-webview && bash build.sh` 就能出包，
 产物 `鹿晓南工作台-Android-WebView.apk` 传进手机安装即可
 （需在系统里允许「安装未知来源应用」）。
 
@@ -103,7 +103,7 @@
 > 正式上架应用商店前会换成正式证书。
 
 技术细节（桥接命令、扫码协议、构建脚本、交互层 52 项回归）见
-[android-webview/README.md](android-webview/README.md)。
+[apps/android-webview/README.md](apps/android-webview/README.md)。
 
 ---
 
@@ -157,26 +157,29 @@
 ## 🏗 仓库结构
 
 ```
-workstation.html            ← 桌面版产品本体（单文件，改界面改这个）
-index.html                  ← 跳转页，指向 workstation.html
-student-template-full.xlsx  ← 学生信息模板源文件（50 列 8 组）
-user-manual.docx            ← 用户使用手册
-app/                        ← Tauri 桌面壳；app/src/index.html 由脚本生成，勿手改
-harmony/                    ← 鸿蒙工程（ArkTS / ArkUI 原生）
-android-webview/            ← 安卓 WebView 壳（免 Gradle 构建，复用根目录 HTML）
+apps/
+  desktop/                  ← 桌面端 Tauri 壳（Windows / macOS）
+    src/index.html          ← 由脚本从 shared/workstation.html 生成，勿手改
+    src-tauri/              ← Rust 外壳（窗口 / 托盘 / 导出 / 同步服务）
+  harmony/                  ← 鸿蒙工程（ArkTS / ArkUI 原生，含 .arkui-x 宿主）
+  android-webview/          ← 安卓 WebView 轻量壳（免 Gradle 构建，复用 shared/workstation.html）
+shared/
+  workstation.html          ← 产品本体（单文件 HTML，三端共用；改界面改这个）
+  index.html                ← 浏览器跳转页，指向 workstation.html
+  templates/student-template-full.xlsx  ← 学生信息模板（50 列 8 组）
+  manual/user-manual.docx   ← 用户使用手册
 docs/
   design/                   ← 视觉规范、评审整改记录；samples/ 为虚构数据样品图
-  requirements/             ← 需求文档（鸿蒙 v1、字段命名规范、双端更新计划等）
-  reports/                  ← UI 评审与整改报告
+  requirements/             ← 需求文档
+  reports/                  ← UI 评审、整改报告与安卓端审查
   release/                  ← 发布指南、隐私政策
+  REPO-MAP.md               ← 完整仓库地图（给 AI / 新协作者）
+assets/                     ← 品牌源文件（校徽 .ico）
 store-assets/               ← 商店图标与素材（上架截图不入库）
+scripts/                    ← 构建 / 测试 / 出包脚本（原 .build，见 scripts/README.md）
 release/                    ← 桌面版打包产物目录（安装包走 GitHub Releases，不入库）
-.build/                     ← 构建 / 测试 / 出包脚本（见 .build/README.md）
-CHANGELOG.md                ← 更新日志
-NOTICE                      ← 二创署名要求（Apache 2.0 第 4 条 (d)，须随衍生作品保留）
-CITATION.cff                ← 学术引用元数据（GitHub 「Cite this repository」）
-QUICKSTART.md               ← 第一次用？3 分钟走完
-DEVELOPING.md               ← 想改成你们学校的版本？看这里（含鸿蒙构建）
+archive/                    ← 本机归档（旧构建、测试 exe、历史资料，不入库）
+AGENTS.md                   ← AI 协作入口：先读这一份
 ```
 
 **隐私约定**：仓库公开，因此签名材料、真实学生数据、含真实信息的截图一律不入库
@@ -185,7 +188,7 @@ DEVELOPING.md               ← 想改成你们学校的版本？看这里（含
 **技术上的一句话**：桌面版是单文件 HTML + 原生 JS，数据存本地，Tauri 套壳注入一层适配
 （导出落盘、外链走系统浏览器、关右键菜单）；鸿蒙版是 ArkTS / ArkUI 原生工程，
 数据格式与桌面版对齐，扫码同步直接读桌面版的数据文件。
-安卓 / iOS 是 **WebView 轻量壳**——同一份 `workstation.html` 装进原生壳，外面补一层
+安卓 / iOS 是 **WebView 轻量壳**——同一份 `shared/workstation.html` 装进原生壳，外面补一层
 `assets/mobile/` 移动界面（五页签、五层返回栈、手机原生化），APK 1.7 MB、不含任何 `.so`。
 最初试过 ArkUI-X，光引擎 `libarkui_android.so` 就 100 MB、压完 35 MB，已放弃。
 
@@ -197,9 +200,11 @@ DEVELOPING.md               ← 想改成你们学校的版本？看这里（含
 - [DEVELOPING.md](DEVELOPING.md) —— 跨校迁移、二次开发、鸿蒙构建
 - [CHANGELOG.md](CHANGELOG.md) —— 每个版本改了什么
 - [docs/design/visual-design-spec.md](docs/design/visual-design-spec.md) —— 改界面前必读的设计铁律
-- [harmony/README.md](harmony/README.md) —— 鸿蒙工程结构与构建脚本
-- [android-webview/README.md](android-webview/README.md) —— 安卓壳：桥接命令、扫码同步、移动界面层、构建
-- [.build/README.md](.build/README.md) —— 构建 / 测试脚本说明
+- [apps/harmony/README.md](apps/harmony/README.md) —— 鸿蒙工程结构与构建脚本
+- [apps/android-webview/README.md](apps/android-webview/README.md) —— 安卓壳：桥接命令、扫码同步、移动界面层、构建
+- [scripts/README.md](scripts/README.md) —— 构建 / 测试脚本说明
+- [AGENTS.md](AGENTS.md) —— AI 协作者入口（红线、常用命令、目录速查）
+- [docs/REPO-MAP.md](docs/REPO-MAP.md) —— 完整仓库地图（各端工程 / 脚本 / 忽略规则）
 
 ## 📄 License
 

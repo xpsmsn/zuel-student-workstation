@@ -1,12 +1,12 @@
 # 第一轮整改 · 核验记录（静态）
 
-对象：`index-round1.html`（副本；原 `app/src/index.html` 未改动）
+对象：`index-round1.html`（副本；原 `apps/desktop/src/index.html` 未改动）
 依据：`docs/design/ui-review-2026-10-17.md` 的「第 1 轮」范围
 口径：只做 CSS 令牌级修复，不动 DOM、不动 JS 逻辑。
 
 > **后续说明（2026-10-17 第二轮追加）**
-> 本文写作时改动只在一份副本上。之后发现 `app/src/index.html` 是构建产物
-> （`workstation.html` 经 `.build/sync/build-desktop.js` 注入桌面适配层生成），
+> 本文写作时改动只在一份副本上。之后发现 `apps/desktop/src/index.html` 是构建产物
+> （`workstation.html` 经 `scripts/sync/build-desktop.js` 注入桌面适配层生成），
 > 手改产物会在下次构建时被覆盖。第一轮的全部改法已**原样搬回源文件**
 > `workstation.html` 并重新构建，`index-round1.html` / `index-round2.html`
 > 两份临时副本已删除；历史状态留在 `.backup\`。

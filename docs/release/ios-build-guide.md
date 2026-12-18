@@ -40,7 +40,7 @@ ace check   # 全绿即可
 > Windows 端踩过的坑（Mac 上大概率同样适用）：
 > - hvigor 需要环境变量 `ARKUIX_SDK_HOME` 指向 Sdk 根目录；
 > - SDK 许可要接受（`Sdk/licenses/` 下写 LICENSE.sha256，或在 DevEco 里点同意）；
-> - 工程根目录需要 `hvigorw` 包装器（本仓库已带 `harmony/hvigorw`，Mac 上若 DevEco
+> - 工程根目录需要 `hvigorw` 包装器（本仓库已带 `apps/harmony/hvigorw`，Mac 上若 DevEco
 >   安装路径不同，改一下脚本里的 `DEVECO_DIR` 兜底路径即可）。
 
 ## 三、构建

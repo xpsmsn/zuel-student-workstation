@@ -9,6 +9,34 @@
 
 ---
 
+## [v2.8.3] — 2026-12-18
+
+**修启动「报危险 / 闪退」两个独立成因 + 仓库按多端规范重组。**
+
+### 1. 拿掉启动期「杀进程」逻辑（解决杀软报危险）
+- 删除 `lib.rs` 中 `has_orphan_webview2()` / `kill_orphan_webview2()` 与启动最早期调用：
+  不再枚举全机进程、不再隐藏拉起 PowerShell、不再 `Stop-Process -Force` 强杀 webview2。
+  原逻辑会误伤其它程序的 webview2，且「隐藏执行 + 强杀」正是杀软 HIPS 的典型拦截特征。
+- 启动路径现在只做本程序自身的事，不再触发安全软件拦截，也消除了启动卡顿。
+
+### 2. 启动失败不再静默闪退
+- `Cargo.toml` 去掉 `panic = "abort"`（恢复 unwind），安装 panic hook：
+  启动期未捕获错误弹原生提示框并写日志 `%TEMP%\zuel-workstation-error.log`；
+  `.run(...).expect(...)` 改为处理错误后弹窗退出；托盘创建失败也只提示、不 panic。
+- 主窗口保持 Tauri 标准自动创建（不手改窗口创建顺序，避免「托盘图标在但窗口不出来」）。
+- 版本号升至 **2.8.3**（`apps/desktop/package.json` 为唯一来源）。
+- 说明：曾短暂尝试把 main 窗口改为 `"create": false` 在 `setup` 内自建，
+  实测会返回成功但不生成可用窗口（托盘有图标、无主界面），已回退，勿再采用。
+
+### 3. 仓库按多端规范重组
+- `apps/{desktop,harmony,android-webview}/` 三个平台工程；
+  `shared/` 放三端共用的 `workstation.html`、模板与手册；
+  `scripts/` 取代原 `.build/`；`docs/REPO-MAP.md` + 根目录 `AGENTS.md` 供其他 AI 查阅。
+- 清理测试产物：`zw-test.exe`、`zw-dirtest.exe`（含 `src-tauri` 内一份）、`testdir/`、`dist/`、
+  GitHub 个人主页素材与 3 份根目录 docx 均移入本机 `archive/`（不入库）。
+
+---
+
 ## [桌面端设计规范] — 2026-12-17
 
 **Windows 端有了一套自己的设计规范。** 这一路做安卓，移动端沉淀出 8 类体验问题、
