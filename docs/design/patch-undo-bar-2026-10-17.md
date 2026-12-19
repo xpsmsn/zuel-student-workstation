@@ -25,7 +25,7 @@
 撤销条靠 `left:50%` + `translateX(-50%)` 居中。`transform` 一没，位移没了，元素左边缘就停在
 视口 50% 处 —— 于是整条右移自身宽度的一半（1440px 视口下实测 **+190px**）。
 
-empirical 复刻（`.verify/hover-check.mjs` 的 `[rootcause]` 段，把旧写法按同样的特异性、
+empirical 复刻（`scripts/test/hover-check.mjs` 的 `[rootcause]` 段，把旧写法按同样的特异性、
 同样的先后位置注入当前页面后 hover）：
 
 ```
@@ -81,11 +81,11 @@ toast 是唯一反馈。
 
 ## ③ 验证
 
-`.verify/hover-check.mjs`（新增，CDP 真实鼠标事件；`--screenshot` 模式压根没法注入 hover，所以走
+`scripts/test/hover-check.mjs`（新增，CDP 真实鼠标事件；`--screenshot` 模式压根没法注入 hover，所以走
 `--remote-debugging-port`）：
 
 ```
-node .verify/hover-check.mjs --shots
+node scripts/test/hover-check.mjs --shots
 ```
 
 **23 项全过**，三组：
@@ -122,7 +122,7 @@ node .verify/hover-check.mjs --shots
 
 ```powershell
 cd D:\Develop\Counselorworkstation
-node .verify\hover-check.mjs --shots      # 23 项：hover 不位移 + 不遮挡 + 真删除流程
-node .verify\spec-check.mjs               # 焦点环压制 18 条 / 对比度 35 项（1 项已知残留）
+node scripts/test/hover-check.mjs --shots      # 23 项：hover 不位移 + 不遮挡 + 真删除流程
+node scripts/test/spec-check.mjs               # 焦点环压制 18 条 / 对比度 35 项（1 项已知残留）
 node .build\sync\build-desktop.js         # 原型 → 产物（改完原型必须重建）
 ```

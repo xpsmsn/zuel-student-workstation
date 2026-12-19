@@ -1,15 +1,15 @@
 /**
  * 窄屏卡顿排查 v3：无头（软件光栅，偏严苛）+ 逐步加人，找「卡」的拐点。
  * 每组量：列表重绘耗时 / 滚动帧率 / 空闲 CPU / 搜索逐字重绘耗时。
- * 用法：node .verify/narrow-perf3.mjs
+ * 用法：node scripts/test/narrow-perf3.mjs
  */
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-const ROOT = 'D:/Develop/辅导员工作台';
+const ROOT = path.resolve(import.meta.dirname, '../..');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PAGE = pathToFileURL(path.join(ROOT, '中南大学生工作台.html')).href;
+const PAGE = pathToFileURL(path.join(ROOT, 'shared/workstation.html')).href;
 const PORT = 9343;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

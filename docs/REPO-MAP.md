@@ -45,6 +45,7 @@ Counselorworkstation/
 │   ├── REPO-MAP.md                  # 本文件
 │   ├── SOP.md                       # 标准作业流程
 │   ├── design/                      # 视觉规范、设计系统、评审整改记录、样品图
+│   ├── platforms/                   # 四端索引（windows / android / ios / harmony）
 │   ├── requirements/                # 需求与字段规范
 │   ├── reports/                     # UI 评审、整改报告、安卓端审查与优化说明
 │   ├── release/                     # 发布指南、隐私政策、iOS 构建指南
@@ -56,7 +57,7 @@ Counselorworkstation/
 ├── release/                         # 桌面版出包输出目录（本机，不入库）
 ├── archive/                         # 本机归档（不入库）：旧构建、测试 exe、历史素材
 ├── images/                          # 本机截图素材（不入库，可能含真实数据）
-├── .backup/ .scratch/ .verify/      # 本机备份 / 会话过程 / 核验产物（不入库）
+├── .backup/ .scratch/ .verify/      # 本机备份 / 会话过程 / 核验产物（不入库；核验脚本在 scripts/test/）
 └── .workbuddy/                      # 本机会话记忆与日志（不入库）
 ```
 
@@ -71,7 +72,7 @@ apps/desktop/
 │   └── index.html            # 生成物：shared/workstation.html + 桌面适配层 + 手机同步层
 └── src-tauri/
     ├── Cargo.toml            # Rust 依赖与 release profile（禁止 panic = "abort"）
-    ├── tauri.conf.json       # 窗口（main，由 Tauri 自动创建）、CSP、bundle 配置
+    ├── tauri.conf.json       # 窗口（main 由 Tauri 按配置自动创建）、CSP、bundle 配置
     ├── capabilities/         # Tauri 权限声明
     ├── icons/                # 应用图标
     └── src/
@@ -120,6 +121,7 @@ apps/desktop/
 | `test/test-desktop.js` | 桌面适配层回归（28 项） |
 | `test/test-import.js` / `test-library.js` / `test-v196.js` 等 | 导入 / 内容库 / 历史回归测试 |
 | `test/read-xlsx.py` / `embed-templates.py` | 读 Excel 模板 / 把内置模板重新内联进 HTML |
+| `test/spec-check.mjs` / `survey-css.mjs` / `shot-*.mjs` 等 16 个 | 设计核验脚本（原 `.verify/`）：对比度与焦点环、字号档统计、截图、像素比对；产物写 `.verify/`（已忽略） |
 
 > 说明：`test-library.js`、`test-v196.js`、`test-import.js` 在重组前的 HEAD 上就存在已知失败项
 > （见 `PROJECT-HANDOFF.md`），与目录移动无关。
@@ -149,7 +151,7 @@ release/ZUEL 辅导员工作台-v<版本>-{绿色版.exe,安装程序.exe,单位
 |---|---|
 | `apps/desktop/src-tauri/target/`、`node_modules/`、`apps/desktop/src/index.html` | 可重新生成的依赖与产物 |
 | `release/*.exe|*.msi|*.dmg` | 二进制走 Release，不进库 |
-| `archive/`、`.backup/`、`.scratch/`、`images/` | 本机归档 / 过程数据 / 可能含真实信息截图 |
+| `archive/`、`.backup/`、`.scratch/`、`.verify/`、`images/` | 本机归档 / 过程数据 / 核验产物 / 可能含真实信息截图 |
 | `apps/harmony/signing/`、`agconnect-services.json`、`release-out/` | 签名与密钥材料、AGC 产物 |
 | `apps/android-webview/build/`、`*.apk`、`assets/workstation.html` | 安卓构建中间物与产物 |
 
@@ -165,5 +167,6 @@ release/ZUEL 辅导员工作台-v<版本>-{绿色版.exe,安装程序.exe,单位
 | `harmony/` | `apps/harmony/` |
 | `android-webview/` | `apps/android-webview/` |
 | `.build/` | `scripts/` |
+| `.verify/*.mjs` | `scripts/test/*.mjs` |
 
 > 2026-12-15 之前的 CHANGELOG / docs/reports 等历史文档里的路径未逐一改写，按上表对照即可。

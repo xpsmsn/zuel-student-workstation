@@ -175,7 +175,7 @@ document 上的 keydown 委托：
 ### 探针：headless Edge 里真的按键盘
 
 ```powershell
-node .verify\build-probe.mjs      # 生成 .verify\probe.html
+node scripts/test/build-probe.mjs      # 生成 .verify\probe.html
 msedge --headless=new --disable-gpu --no-first-run `
   --user-data-dir=.verify\prof --virtual-time-budget=12000 --dump-dom `
   file:///D:/Develop/Counselorworkstation/.verify/probe.html > .verify\probe-dom.html
@@ -256,9 +256,9 @@ workstation.html  --(scripts/sync/build-desktop.js)-->  apps/desktop/src/index.h
 ```powershell
 cd D:\Develop\Counselorworkstation
 node .build\sync\build-desktop.js          # 原型 → 产物
-node .verify\spec-check.mjs                # 第一轮的两条保证（特异性 18/0、对比度 35 项）
-node .verify\build-probe.mjs               # 生成键盘探针页
+node scripts/test/spec-check.mjs                # 第一轮的两条保证（特异性 18/0、对比度 35 项）
+node scripts/test/build-probe.mjs               # 生成键盘探针页
 # 再用上面的 msedge 命令跑 .verify\probe.html，取 probe-out 的 JSON
 ```
 
-`.verify\png-diff.mjs a.png b.png` 做逐像素比对，`.verify\png-crop.mjs in.png out.png x y w h [放大倍数]` 裁图放大看细节。
+`scripts/test/png-diff.mjs a.png b.png` 做逐像素比对，`scripts/test/png-crop.mjs in.png out.png x y w h [放大倍数]` 裁图放大看细节。

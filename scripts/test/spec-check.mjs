@@ -3,7 +3,7 @@
 // ② 各主题令牌的 WCAG 对比度是否全部 >= 4.5
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const html = readFileSync('app/src/index.html', 'utf8');
+const html = readFileSync('apps/desktop/src/index.html', 'utf8');
 
 // ---------- ① 特异性核对 ----------
 function stripComments(s) { return s.replace(/\/\*[\s\S]*?\*\//g, ''); }
@@ -163,7 +163,7 @@ for (const [theme, bgs] of Object.entries(themes)) {
 // ---------- 输出 ----------
 const md = [];
 md.push('# 第一轮整改 · 核验记录（静态）\n');
-md.push(`对象：\`app/src/index.html\`（构建产物；源文件为 \`中南大学生工作台.html\`）\n`);
+md.push(`对象：\`apps/desktop/src/index.html\`（构建产物；源文件为 \`shared/workstation.html\`）\n`);
 md.push('## ① 焦点环：新规则能否压过历史那些 `outline:none`\n');
 md.push(`新规则选择器：\`${MINE}\`　特异性 **${fmtSpec(mineSpec)}**\n`);
 md.push(rows.join('\n'));

@@ -59,6 +59,12 @@ test/test-multisort.js
 - **`test/read-real-tables.js` / `test/real-roster-check.js` 走 Playwright**，
   同样用绝对路径 require，**不要改 require 路径**。
 - **`test/test-v196.js` 115 KB** 是 v1.9.6 三处修改的回归测试，保留。
+- **`test/` 里 16 个 `.mjs` 是设计核验脚本**（2026-12-18 从 `.verify/` 归位）：对比度与焦点环
+  （`spec-check.mjs`）、字号档统计（`survey-css.mjs`）、截图（`shot-*.mjs`）、像素比对
+  （`png-diff.mjs` / `png-crop.mjs`）、构建探针（`build-probe.mjs`）。它们**不参与出包**；
+  产物（截图、探针页、浏览器 profile）仍写到 `.verify/`，该目录已整体忽略。
+  归位时顺手修掉了它们写死的旧路径（旧仓库根 `D:/Develop/辅导员工作台`、旧页面名
+  `中南大学生工作台.html` / `app/src/index.html`），现在按仓库根自动定位。
 - **`archive/build-archive/verify-real.js`**（原 `test/verify-real.js`）是真实数据回归（189 人学生表 + 162 条成绩表端到端）。
   脚本里写死了真实学号与抽样姓名，2026-12-15 起移入不入库的 `archive/`，仅本机运行。
 - **`archive/build-archive/award-fix.css` / `aw-now.png`** 在主代码（`apps/desktop/src/index.html`、

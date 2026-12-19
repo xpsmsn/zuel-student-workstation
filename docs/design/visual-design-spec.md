@@ -3,7 +3,7 @@
 > **用途**：任何涉及界面改动的任务（无论是我做还是别人做），**先读这份文件再动手**。
 > 这是辅导员定的硬性规则，不是建议 —— 违反其中任何一条都算不合格。
 >
-> **适用范围**：`workstation.html`（单文件原型）与 `app/`（桌面版），
+> **适用范围**：`shared/workstation.html`（单文件原型）与 `apps/desktop/`（桌面版），
 > 二者由 `scripts/sync/build-desktop.js` 同步，视觉规则同样适用。
 
 ---
@@ -11,7 +11,7 @@
 ## 怎么用这份文件
 
 1. **动手前**：把这份规范从头读一遍。
-2. **只改样式时**：优先在 `workstation.html` 末尾的
+2. **只改样式时**：优先在 `shared/workstation.html` 末尾的
    `<style id="award-notion-fix">`（覆盖层）里加规则，而不是去改前面的旧样式 ——
    旧样式分散在多个 `<style>` 块里，层叠顺序不可靠（曾因此踩坑）。
 3. **改完自查**：浏览器实测 computed style，不要凭肉眼判断差 10px 的问题。
@@ -274,7 +274,7 @@ toast 与撤销条都钉在 `bottom: 26px` 的同一个锚点上，于是有两�
    用 `flex-direction: column; gap: 8px` 排开，高度随文案自适应。
    不要靠 `z-index` 把两条压在同一坐标上——那就是「两个提示互相遮挡」。
 
-**固定浮层的居中不要用 `transform`**。`workstation.html` 里有一条历史规则
+**固定浮层的居中不要用 `transform`**。`shared/workstation.html` 里有一条历史规则
 `[class]:hover{transform:none;text-shadow:none;filter:none}`（第 06 章「禁止一切 hover 位移」）。
 它与 `.undo-bar.show` 的特异性都是 (0,2,0)，而它位置更靠后，于是 hover 时
 `translateX(-50%)` 被一起抹掉——表现就是「鼠标一移上去，条子右移半个身位」
@@ -305,7 +305,7 @@ hover 时被改成 `none` 与 `translateY(0)` 视觉等价，不会跳。
 
 | 内容 | 位置 |
 |---|---|
-| 设计令牌（色彩/字阶/圆角/间距） | `workstation.html` 第一个 `<style>` 顶部的 `:root` |
+| 设计令牌（色彩/字阶/圆角/间距） | `shared/workstation.html` 第一个 `<style>` 顶部的 `:root` |
 | 视觉契约（写在 CSS 注释里） | `<style id="award-notion-fix">` 开头 |
 | 变量与栅格修正 | 同上，覆盖层中部 |
 | 表格系统（横线/表头/对齐/数字右对齐/首列粘住/排序链） | 同上 |
@@ -324,7 +324,7 @@ hover 时被改成 `none` 与 `translateY(0)` 视觉等价，不会跳。
 
 - **新增覆盖层一律加在最末尾**；
 - **`round1-a11y` 必须留在最后**：它承载焦点环与命中区兜底，语义上就要求压过前面所有层；
-- 不确定某条规则是否生效时跑 `node .verify/spec-check.mjs`（会列出带 `outline:none` 的选择器及其特异性，并给出压过它的规则）。
+- 不确定某条规则是否生效时跑 `node scripts/test/spec-check.mjs`（会列出带 `outline:none` 的选择器及其特异性，并给出压过它的规则）。
 
 > P2-9「把 9 个块合并成一个」经评估**不做**：纯重构、无用户可见收益，
 > 但任何顺序错位都会静默改变级联结果（第三轮已因「特异性打平 + 顺序」踩过撤销条右移的坑）。

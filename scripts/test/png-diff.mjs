@@ -1,6 +1,6 @@
 /* 逐像素比较两张同尺寸 PNG，输出差异像素数与包围盒。
    ｜为什么要这个：两张截图字节不同不代表改了样式，可能只是页面上轮播的金句不同。
-   ｜用法：node .verify/png-diff.mjs a.png b.png [--write-diff out.png] */
+   ｜用法：node scripts/test/png-diff.mjs a.png b.png [--write-diff out.png] */
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 

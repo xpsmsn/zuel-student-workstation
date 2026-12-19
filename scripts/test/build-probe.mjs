@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 
-const src = fs.readFileSync('app/src/index.html', 'utf8');
+const src = fs.readFileSync('apps/desktop/src/index.html', 'utf8');
 
 const probe = `
 <script id="probe-run">

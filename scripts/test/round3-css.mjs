@@ -1,7 +1,7 @@
 /* 第三轮 · 设计系统收敛（字号 / 字重 / 圆角 / 字体栈）
    用法:
-     node .verify/round3-css.mjs            # 干跑：只统计与抽样，不写文件
-     node .verify/round3-css.mjs --write    # 应用到原型
+     node scripts/test/round3-css.mjs            # 干跑：只统计与抽样，不写文件
+     node scripts/test/round3-css.mjs --write    # 应用到原型
    目标（docs/design/视觉设计规范.md 第 5/6 条 + 评审 P2-1）：
      字号  13 / 15 / 18 / 24（四档字阶）+ 32（图标字形档）
      字重  400 / 600
@@ -10,7 +10,7 @@
 */
 import fs from 'node:fs';
 
-const FILE = '中南大学生工作台.html';
+const FILE = 'shared/workstation.html';
 const WRITE = process.argv.includes('--write');
 const before = fs.readFileSync(FILE, 'utf8');
 let src = before;

@@ -11,7 +11,7 @@
 > `workstation.html` 并重新构建，`index-round1.html` / `index-round2.html`
 > 两份临时副本已删除；历史状态留在 `.backup\`。
 > 搬运与复核过程见 `docs/design/round2-keyboard-dialog-2026-10-17.md` 第 ⑥ 节。
-> 本文的核验脚本 `.verify\spec-check.mjs` 现直接读构建产物，重跑口径不变
+> 本文的核验脚本 `scripts/test/spec-check.mjs` 现直接读构建产物，重跑口径不变
 > （结果仍为 18 条 offender 全被压过、35 项对比度仅暗色主按钮白字 3.19 不达标）。
 
 ## ⓿ 这一轮到底改了什么
@@ -128,10 +128,10 @@ axe.run(document,{runOnly:["color-contrast"]}).then(r=>console.log(r.violations)
 
 ## ⑤ 复现方式
 
-本文件 ①② 的所有数字由 `.verify/spec-check.mjs` 生成，可随时重跑：
+本文件 ①② 的所有数字由 `scripts/test/spec-check.mjs` 生成，可随时重跑：
 
 ```powershell
-node .verify/spec-check.mjs   # 输出聚焦规则特异性对比 + 三主题对比度
+node scripts/test/spec-check.mjs   # 输出聚焦规则特异性对比 + 三主题对比度
 ```
 
 脚本做两件事：从 `index-round1.html` 里抠出所有 `<style>` 块，算出「带 `outline:none` 的规则」

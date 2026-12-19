@@ -2,16 +2,16 @@
  * 第三轮回归：多级排序逐级取消（P1-5）+ 窄屏卡片工具条（P1-4）+ 筛选后焦点还原（P1-8）
  *                + 表格首列粘住（P2-4）
  *
- * 用法：node .verify/sortcheck.mjs [--shots]
+ * 用法：node scripts/test/sortcheck.mjs [--shots]
  * 断言失败即 exit 1。
  */
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const ROOT = 'D:/Develop/辅导员工作台';
+const ROOT = path.resolve(import.meta.dirname, '../..');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PAGE = pathToFileURL(path.join(ROOT, 'app/src/index.html')).href;
+const PAGE = pathToFileURL(path.join(ROOT, 'apps/desktop/src/index.html')).href;
 const PORT = 9333;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

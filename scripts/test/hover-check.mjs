@@ -10,16 +10,16 @@
  *   2. hover 时撤销条的 computed transform 里没有 X 位移
  *   3. 撤销条与 toast 的矩形不相交（同一次删除里两条提示都在的时候）
  *   4. 窄屏（420px）下两条提示也不相交
- * 用法：node .verify/hover-check.mjs [--shots]
+ * 用法：node scripts/test/hover-check.mjs [--shots]
  */
 import { spawn } from 'node:child_process';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-const ROOT = 'D:/Develop/辅导员工作台';
+const ROOT = path.resolve(import.meta.dirname, '../..');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PAGE = pathToFileURL(path.join(ROOT, 'app/src/index.html')).href;
+const PAGE = pathToFileURL(path.join(ROOT, 'apps/desktop/src/index.html')).href;
 const PORT = 9331;
 const SHOTS = process.argv.includes('--shots');
 

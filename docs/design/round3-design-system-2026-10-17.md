@@ -37,7 +37,7 @@
 --fs-ico: 32px;  /* 字形：空状态图标、大号头像字、emoji */
 ```
 
-映射规则（脚本 `.verify/round3-css.mjs` 的 `mapFs()`）：`N < 14.2 → xs` / `< 15.9 → sm` / `< 20.9 → lg` / 其余 `→ xl`；下面这几个点是**按语义**单独提走的，不吃统一映射：
+映射规则（脚本 `scripts/test/round3-css.mjs` 的 `mapFs()`）：`N < 14.2 → xs` / `< 15.9 → sm` / `< 20.9 → lg` / 其余 `→ xl`；下面这几个点是**按语义**单独提走的，不吃统一映射：
 
 | 原值 | 令牌 | 说明 |
 |---|---|---|
@@ -92,8 +92,8 @@
 
 | 维度 | 改前 | 改后 | 命令 |
 |---|---|---|---|
-| `font-size` 声明 | **34 个数值档**，裸 px | **0 个裸 px**，545 处声明全走 5 个令牌 | `node .verify\survey-css.mjs` → `[font-size] 0 档` |
-| 实测渲染字号 | 30 档 | **4 档**：13px(739) / 15px(1136) / 18px(3) / 24px(4) | `node .verify\shot-pages.mjs a3` 打印分布 |
+| `font-size` 声明 | **34 个数值档**，裸 px | **0 个裸 px**，545 处声明全走 5 个令牌 | `node scripts/test/survey-css.mjs` → `[font-size] 0 档` |
+| 实测渲染字号 | 30 档 | **4 档**：13px(739) / 15px(1136) / 18px(3) / 24px(4) | `node scripts/test/shot-pages.mjs a3` 打印分布 |
 | `font-weight` | 17 种 | **2 种**（400 / 600） | `[font-weight] 2 档` |
 | `border-radius` | 26 档（20 数值） | **13 种写法**（数值只剩 0 / 6 / 12 / 50%） | `[border-radius] 13 档（数值型 7）` |
 | `font-family` | 7 种 | **5 种**（1 UI 栈 + 1 等宽栈 + inherit 语义 + xls 模板例外） | `[font-family] 5 种` |
@@ -258,12 +258,12 @@ ownOnProto:false   onElement:true   onHTMLElement:false
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
-| 对比度 + 焦点环特异性 | `node .verify\spec-check.mjs` | `offenders:18 / worst:(0,4,1) / mine:(1,1,0) / losers:0`；`checks:38 / fails:0` |
-| 排序链 + 卡片工具条 + 首列 + 焦点 | `node .verify\sortcheck.mjs` | **22/22** |
-| 撤销条/提示条（第 3 轮补丁不回退） | `node .verify\hover-check.mjs` | **23/23** |
+| 对比度 + 焦点环特异性 | `node scripts/test/spec-check.mjs` | `offenders:18 / worst:(0,4,1) / mine:(1,1,0) / losers:0`；`checks:38 / fails:0` |
+| 排序链 + 卡片工具条 + 首列 + 焦点 | `node scripts/test/sortcheck.mjs` | **22/22** |
+| 撤销条/提示条（第 3 轮补丁不回退） | `node scripts/test/hover-check.mjs` | **23/23** |
 | 多级排序单元回归（既有测试） | `node .build\test\test-multisort.js workstation.html` | ✅ 全部通过 |
-| 第 2 轮语义（键盘/对话框/aria-live） | `node .verify\build-probe.mjs` + Edge `--dump-dom` | `onclickTotal 300 / upgraded 124 / unhandled 0`，`confirmRole=alertdialog / focusText=取消 / tabWraps*=true / focusRestored=true / navSwitched=true / ariaCurrentOnActive=true` |
-| 像素回归 | `node .verify\png-diff.mjs` | 见 ① 末表 |
+| 第 2 轮语义（键盘/对话框/aria-live） | `node scripts/test/build-probe.mjs` + Edge `--dump-dom` | `onclickTotal 300 / upgraded 124 / unhandled 0`，`confirmRole=alertdialog / focusText=取消 / tabWraps*=true / focusRestored=true / navSwitched=true / ariaCurrentOnActive=true` |
+| 像素回归 | `node scripts/test/png-diff.mjs` | 见 ① 末表 |
 | 构建 | `node .build\sync\build-desktop.js` | 原型 2,507.5 KB → 产物 2,510.6 KB |
 
 ---

@@ -4,15 +4,15 @@
  *   · 每帧间隔（用户在拖动时看到的流畅度）
  *   · renderMain 真实调用次数（140ms 防抖应当只触发 1 次）
  *   · 拖动结束后那次整页重绘的耗时
- * 用法：node .verify/narrow-perf4.mjs
+ * 用法：node scripts/test/narrow-perf4.mjs
  */
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-const ROOT = 'D:/Develop/辅导员工作台';
+const ROOT = path.resolve(import.meta.dirname, '../..');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PAGE = pathToFileURL(path.join(ROOT, '中南大学生工作台.html')).href;
+const PAGE = pathToFileURL(path.join(ROOT, 'shared/workstation.html')).href;
 const PORT = 9344;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

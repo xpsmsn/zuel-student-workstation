@@ -5,15 +5,15 @@
  *   3. 空闲 2s 的主线程占用（TaskDuration / ScriptDuration / LayoutDuration）
  *   4. 滚动 1.2s 的掉帧情况
  * 目的是拿数字定位「窄屏为什么卡」，不靠猜。
- * 用法：node .verify/narrow-perf.mjs [学生数]
+ * 用法：node scripts/test/narrow-perf.mjs [学生数]
  */
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-const ROOT = 'D:/Develop/辅导员工作台';
+const ROOT = path.resolve(import.meta.dirname, '../..');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PAGE = pathToFileURL(path.join(ROOT, '中南大学生工作台.html')).href;
+const PAGE = pathToFileURL(path.join(ROOT, 'shared/workstation.html')).href;
 const PORT = 9341;
 const N = Number(process.argv[2] || 300);
 const sleep = ms => new Promise(r => setTimeout(r, ms));

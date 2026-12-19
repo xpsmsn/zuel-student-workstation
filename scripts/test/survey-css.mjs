@@ -1,9 +1,9 @@
 /* 设计系统普查：字号 / 字重 / 圆角 / 字体栈 / style 块
-   用法: node .verify/survey-css.mjs [file]
+   用法: node scripts/test/survey-css.mjs [file]
    基线口径（评审 P2-1 / P2-3）：字号声明档数、字重取值种数、圆角取值种数、style 块数 */
 import fs from 'node:fs';
 
-const file = process.argv[2] || 'app/src/index.html';
+const file = process.argv[2] || 'apps/desktop/src/index.html';
 const src = fs.readFileSync(file, 'utf8');
 
 const tally = (re) => {

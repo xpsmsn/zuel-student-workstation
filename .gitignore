@@ -44,14 +44,8 @@ testdir/
 
 # ---- 整改过程留档 / 核验临时产物 ----
 .backup/
-.verify/probe.html
-.verify/probe-dom.html
-.verify/prof/
-.verify/prof-*/
-.verify/*.err
-.verify/*.log
-.verify/shot-*.png
-.verify/*.patch
+# 核验脚本已归位到 scripts/test/；这里只剩它们的产物（截图 / 探针页 / 浏览器 profile）
+.verify/
 
 # ---- 文档生成流水线的中间产物（可重新生成，且数量庞大）----
 output/
@@ -70,6 +64,8 @@ desktop.ini
 .hvigor/
 .sandbox-bg/
 .wpscomate/
+.pycell-cache/
+.comate/
 2914106142940917/
 5428282669052585/
 _AI学工汇报/

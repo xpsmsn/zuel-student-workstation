@@ -1,5 +1,5 @@
 /* 截图基线：按模块抓 1440×900 与 420×740 两张，用于改前/改后像素对比
-   用法: node .verify/shot-pages.mjs <前缀>       例: node .verify/shot-pages.mjs b3
+   用法: node scripts/test/shot-pages.mjs <前缀>       例: node scripts/test/shot-pages.mjs b3
    产物: .verify/shot-<前缀>-<模块>.png */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const PREFIX = process.argv[2] || 'x';
-const FILE = path.resolve('app/src/index.html');
+const FILE = path.resolve('apps/desktop/src/index.html');
 const PROFILE = path.resolve('.verify/prof-shot');
 const PORT = 9345;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

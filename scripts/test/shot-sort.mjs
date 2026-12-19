@@ -1,15 +1,15 @@
 /**
  * 第三轮证据截图：多级排序链（1440）+ 卡片工具条（420）
- * 用法：node .verify/shot-sort.mjs
+ * 用法：node scripts/test/shot-sort.mjs
  */
 import { spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const ROOT = 'D:/Develop/辅导员工作台';
+const ROOT = path.resolve(import.meta.dirname, '../..');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PAGE = pathToFileURL(path.join(ROOT, 'app/src/index.html')).href;
+const PAGE = pathToFileURL(path.join(ROOT, 'apps/desktop/src/index.html')).href;
 const PORT = 9338;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

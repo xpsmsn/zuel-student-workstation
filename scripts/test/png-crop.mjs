@@ -1,5 +1,5 @@
 /* 裁一块并放大（最近邻）另存为 PNG，用来目视确认 2px 焦点环这种小细节。
-   用法：node .verify/png-crop.mjs in.png out.png x y w h [scale] */
+   用法：node scripts/test/png-crop.mjs in.png out.png x y w h [scale] */
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 

@@ -4,15 +4,15 @@
  *   1. 空闲 3s 的主线程占用（应接近 0 —— 若不为 0 说明有东西在空转）
  *   2. 滚动 2s 的帧间隔（p95 / 最差帧）—— 用户感受到的「卡」
  *   3. 模拟拖动窗口连续变窄（30 步）：重绘次数与总耗时
- * 用法：node .verify/narrow-perf2.mjs
+ * 用法：node scripts/test/narrow-perf2.mjs
  */
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-const ROOT = 'D:/Develop/辅导员工作台';
+const ROOT = path.resolve(import.meta.dirname, '../..');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PAGE = pathToFileURL(path.join(ROOT, '中南大学生工作台.html')).href;
+const PAGE = pathToFileURL(path.join(ROOT, 'shared/workstation.html')).href;
 const PORT = 9342;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

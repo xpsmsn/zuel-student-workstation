@@ -1,7 +1,7 @@
 # Windows 端设计规范 v1
 
-> 适用范围：`workstation.html` 在桌面（Windows / macOS / Linux 浏览器与 Tauri 壳）下的界面。
-> 移动端另有 `docs/design/mobile-design-system.md`，两套**不共用判断**。
+> 适用范围：`shared/workstation.html` 在桌面（Windows / macOS / Linux 浏览器与 Tauri 壳）下的界面。
+> 移动端另有 `docs/design/移动端界面设计规范.docx`，两套**不共用判断**。
 
 ## 一、为什么必须单独一套
 
