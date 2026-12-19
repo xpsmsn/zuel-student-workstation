@@ -75,8 +75,12 @@ cd apps/harmony && bash scripts/build-and-install.sh
   禁止 `Stop-Process` / `taskkill` / 强杀其它进程（哪怕只杀「孤儿」 webview2）。
   这些行为会触发杀软（火绒 / 360 / Defender）的「危险程序」拦截，也会误伤其它应用。
 - 主窗口沿用 Tauri 标准启动流程：按 `tauri.conf.json` 的 `apps.desktop.src-tauri.app.windows`
-  自动创建。**不要**在 `setup` 里手动 `WebviewWindowBuilder::from_config().build()` 自建主窗口——
-  实测该方式返回 Ok 但不产生可用窗口，会导致进程驻留托盘却没有界面。
+  自动创建（`setup` 只做兜底检查 + 托盘）。
+  ⚠️ 2026-12-19 更正：本条原先写的「`create:false` + setup 自建会返回 Ok 但不产生可用窗口」是误判——
+  仓库里从来没有 `create:false` 的实现。「进程驻留托盘却没有界面」的真实根因是 **WebView2 环境创建失败**
+  （`CreateCoreWebView2EnvironmentWithOptions` 返回 `HRESULT(0x800700AA)`，主窗口建后即销毁、webview2 子进程不起），
+  且与 exe 所在目录强相关，详见 `docs/reports/startup-webview2-errorbusy-2026-12-19.md`。
+  排查这类问题先看错误日志与 webview2 子进程，**不要**改窗口创建顺序来「修」。
 - `Cargo.toml` **不要**加回 `panic = "abort"`；启动失败时由 panic hook 弹原生
   `MessageBox` 并写日志（`%TEMP%\zuel-workstation-error.log`），不静默退出。
 - 发布产物未签名会被 SmartScreen / 杀软提示；正式分发前需代码签名（见 §7）。
