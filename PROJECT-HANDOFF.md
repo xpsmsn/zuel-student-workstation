@@ -56,8 +56,7 @@ Counselorworkstation/
   `SIGN_TIMESTAMP_URL`（或 `SIGN_CERT_THUMBPRINT`）读取证书，缺证书明确报错退出；
   `docs/release/windows-signing.md` 更新现状与证书获取路径对比；`.gitignore` 增加证书 / 私钥忽略规则；
   `家庭电话` 与 `家长电话` 保持独立字段、不做互补合并（产品已符合，不改代码）。
-- 当前产物：`release/ZUEL 辅导员工作台-v2.8.5-{绿色版.exe,安装程序.exe,单位部署.msi}`，
-  **仍未签名**（本机无正式代码签名证书，`Get-AuthenticodeSignature` = NotSigned）。
+- 当前产物：`release/ZUEL 辅导员工作台-v2.8.5-{绿色版.exe,安装程序.exe,单位部署.msi}`，已用**校内自签根 CA 签发的代码签名证书**签名（2026-12-20 第六轮；根证书需校内受信，部署说明见 `docs/release/internal-signing.md`）。
 
 ### 2026-12-18：桌面端 v2.8.3 启动修复 + 多端目录重组
 

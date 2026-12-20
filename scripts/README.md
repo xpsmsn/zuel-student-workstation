@@ -15,6 +15,8 @@
 | `test/` | 测试：语法 / 导入 / 内容库 / 桌面适配层 / 真实数据回归 | `node scripts/test/check-syntax.js shared/workstation.html` |
 | （归档） | 原 `archive/` 的历史残留 `award-fix.css` / `aw-now.png` 已移至 `archive/build-archive/`（不入库） | （不主动调用） |
 
+- 顶层脚本 `install-root-cert.ps1`：信办单机把内部根证书导入 `Cert:\LocalMachine\Root` 并核验 v2.8.5 安装包签名（`-VerifyOnly` 仅验证）；部署说明见 `docs/release/internal-signing.md`。
+
 顶层还留 4 个资源文件，不放脚本：
 
 - `manual-chapters.md` / `manual-full.md` — 用户手册 Markdown 源

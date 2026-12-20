@@ -114,6 +114,7 @@ apps/desktop/
 | `sync/build-desktop.js` | 由 `shared/workstation.html` 生成 `apps/desktop/src/index.html` |
 | `sync/sync-layer.js` / `sync/vendor-qrcode.js` | 手机同步面板与二维码库（被 build-desktop 注入） |
 | `pack/pack-release.py` | 把 `target/release` 产物复制改名进 `release/`，并同步文档里的版本文件名 |
+| `install-root-cert.ps1` | 信办单机安装内部根证书到 `Cert:\LocalMachine\Root` 并核验 v2.8.5 安装包签名（`-VerifyOnly` 仅核验；见 `docs/release/internal-signing.md`） |
 | `pack/sign-release.ps1` | 给 `release/` 下当前版本 exe / msi 做 Authenticode 签名（环境变量提供证书，缺证书报错退出；见 `docs/release/windows-signing.md`） |
 | `pack/publish-release.py` | 创建/更新 GitHub Release 并上传附件 |
 | `pack/make-release.py` | 旧版发布脚本（保留） |

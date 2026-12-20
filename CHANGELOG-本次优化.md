@@ -2,13 +2,174 @@
 
 - 工作目录：`D:\Develop\Counselorworkstation\.worktrees\feat-auto-20261220-3e012254`
 - 分支：`feat/auto-20261220-3e012254`（基线 commit `65dc76a`，与 `main` 同点）
-- 交付状态：前四轮提交（`9c25b98`、`1b16d66`、`77de1fa`、`b8b5a7f`）已由主对话合并回 `main` 并推送至 `origin/main`；第五轮（最新）为本文件所在提交（在 `b8b5a7f` 之上新增的本地提交），未 push、未合并回主目录、未建 PR
-- 版本号：**`2.8.5`**（唯一来源 `apps/desktop/package.json`；第五轮按用户明确指定由 `2.8.4` 升至 `2.8.5`；后续版本号仍由用户指定，不自行递增）
-- 说明：本文件记录五轮工作——**第五轮（最新，紧随此标题）**、第四轮、第三轮、第二轮、第一轮；历史章节保留当时原文，其中未提交/待拍板事项已由后续轮次收口。
+- 交付状态：前五轮提交（`9c25b98`、`1b16d66`、`77de1fa`、`b8b5a7f`、`e774529`）已完成；第六轮（最新）为本文件所在新增本地提交（仅脚本与文档；未 push、未合并回主目录、未建 PR）
+- 版本号：**`2.8.5`**（唯一来源 `apps/desktop/package.json`；第五轮按用户明确指定由 `2.8.4` 升至 `2.8.5`；第六轮保持 2.8.5 不变，仅校内自签重签三件套；后续版本号仍由用户指定，不自行递增）
+- 说明：本文件记录六轮工作——**第六轮（最新，紧随此标题）**、第五轮、第四轮、第三轮、第二轮、第一轮；历史章节保留当时原文，其中未提交/待拍板事项已由后续轮次收口。
 
 ---
 
-## 第五轮（最新）：版本升至 2.8.5、代码签名准备与分发说明
+## 第六轮（最新）：建立校内自签代码签名体系与根证书部署材料
+
+> 本轮按用户拍板「走自签 + 校内推根证书（零成本）」实施；不改产品代码、不改版本号（仍 2.8.5）。
+> 第五轮记录的是当时「未签名」状态；本轮已用内部根 CA 签发的代码签名证书重新签名 release/ 下三件套（**同名包替换之前那份未签名的 2.8.5**）。
+
+### 6.1 证书体系结构（全部自建，不碰任何公信 CA）
+
+- 生成方式：Windows PKI `New-SelfSignedCertificate`（根 CA `-Type Custom`；叶子 `-Type CodeSigningCert -Signer $root`）；导出 PFX 与根证书后，根 CA 和叶子证书均已从 `Cert:\CurrentUser\My` 删除，只保留 PFX 文件在 `.signing/`。
+- **内部根 CA**：
+  - 主体：`CN=ZUEL Student Workstation Internal Root CA, O=中南财经政法大学, O=中南财经政法大学信息安全管理中心`
+  - 指纹（SHA-1）：`1C3647CC5D38D54EDA8F954AC34FE9332149C265`；序列号：`11248D3DE9D5388347C1F5966A066513`
+  - 有效期：2026-12-20 ~ 2036-12-20（10 年）
+  - KeyUsage：`Certificate Signing, Off-line CRL Signing, CRL Signing (06)`（仅 CertSign / CRLSign，无 DigitalSignature）；BasicConstraints：`Subject Type=CA, Path Length Constraint=0`；RSA 4096 / SHA256；无 EKU
+- **代码签名证书（叶子）**：
+  - 主体：`CN=ZUEL 辅导员工作台, O=中南财经政法大学`；签发者：上述内部根 CA
+  - 指纹：`A433EEF610D218C2CEB6D530B0D217E54DD55252`；序列号：`1C47597D518898BB4A2A3374FD9A2F87`
+  - 有效期：2026-12-20 ~ 2028-12-20（2 年）
+  - KeyUsage：`Digital Signature (80)`；EKU：`1.3.6.1.5.5.7.3.3`（Code Signing）；RSA 4096 / SHA256；非 CA
+- 根证书文件：`.signing/zuel-workstation-root-ca.cer` 与交付副本 `release/ZUEL-Student-Workstation-Internal-Root-CA.cer`（Base64 编码，29 行，SHA256 `FA9F1914115906E854FB4D15C637D7D4D851EA8A2307D5AB6B8894FE4EA68852`）。
+- 私钥文件：`.signing/zuel-workstation-root-ca.pfx`（4494 字节，根 CA）、`.signing/zuel-workstation-codesign.pfx`（6030 字节，叶子）；口令文件 `.signing/root-ca-password.txt`、`.signing/codesign-password.txt`（随机 32 字符，未写入本文件/仓库）。`.signing/` 已被 `.gitignore` 忽略，**全部不入库**。
+- 诚实声明：内部自签只解决校内身份识别与受管电脑“未知发布者”硬拦截；**不解决校外/个人电脑的 SmartScreen**，不等于公信 CA 认证；不能承诺“完全不再弹窗”。
+
+### 6.2 签名结果与核验（2026-12-20）
+
+- 签名方式：`scripts/pack/sign-release.ps1` 的 **PFX 分支**（`SIGN_CERT_PFX` + `SIGN_CERT_PASSWORD` + `SIGN_TIMESTAMP_URL=http://timestamp.digicert.com`）签 `release/` 下 2.8.5 三件套；脚本临时导入叶子证书、以 `/sha1` 指纹调用 signtool（`/fd sha256`、`/tr http://timestamp.digicert.com`、`/td sha256`）、签完删除临时证书。
+- 本机受信任根部署：为得到 Valid 复核结果，已用 `certutil -user -addstore Root` 把根证书公钥导入本机 `Cert:\CurrentUser\Root`（仅公钥，不含私钥）；`Cert:\CurrentUser\My` 无 ZUEL 证书残留。
+- 原始核验输出（`Get-AuthenticodeSignature`，本机根证书已受信任）：
+
+```
+=== ZUEL 辅导员工作台-v2.8.5-安装程序.exe ===
+STATUS=Valid
+STATUS_MESSAGE=已验证签名。
+SIGNER_SUBJECT=CN=ZUEL 辅导员工作台, O=中南财经政法大学
+SIGNER_ISSUER=CN=ZUEL Student Workstation Internal Root CA, O=中南财经政法大学, O=中南财经政法大学信息安全管理中心
+SIGNER_THUMBPRINT=A433EEF610D218C2CEB6D530B0D217E54DD55252
+SIGNER_NOTAFTER=2028-12-20 20:38:08
+TIMESTAMP_SUBJECT=CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O="DigiCert, Inc.", C=US
+TIMESTAMP_THUMBPRINT=51D9ABDA034973D84F4266ACA48248E6B369C439
+TIMESTAMP_NOTAFTER=2037-11-05 07:59:59
+SIZE=4930064
+SHA256=333D182757BA81519074997F82DFF5E125990FE9042B7A679C1B09A91A7F6D52
+=== ZUEL 辅导员工作台-v2.8.5-单位部署.msi ===
+STATUS=Valid
+STATUS_MESSAGE=已验证签名。
+SIGNER_SUBJECT=CN=ZUEL 辅导员工作台, O=中南财经政法大学
+SIGNER_ISSUER=CN=ZUEL Student Workstation Internal Root CA, O=中南财经政法大学, O=中南财经政法大学信息安全管理中心
+SIGNER_THUMBPRINT=A433EEF610D218C2CEB6D530B0D217E54DD55252
+SIGNER_NOTAFTER=2028-12-20 20:38:08
+TIMESTAMP_SUBJECT=CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O="DigiCert, Inc.", C=US
+TIMESTAMP_THUMBPRINT=51D9ABDA034973D84F4266ACA48248E6B369C439
+TIMESTAMP_NOTAFTER=2037-11-05 07:59:59
+SIZE=6279168
+SHA256=84C455AEE2C56A5E0004A241A984D76E3856BA9863773A693DC6F44387EC8AA2
+=== ZUEL 辅导员工作台-v2.8.5-绿色版.exe ===
+STATUS=Valid
+STATUS_MESSAGE=已验证签名。
+SIGNER_SUBJECT=CN=ZUEL 辅导员工作台, O=中南财经政法大学
+SIGNER_ISSUER=CN=ZUEL Student Workstation Internal Root CA, O=中南财经政法大学, O=中南财经政法大学信息安全管理中心
+SIGNER_THUMBPRINT=A433EEF610D218C2CEB6D530B0D217E54DD55252
+SIGNER_NOTAFTER=2028-12-20 20:38:08
+TIMESTAMP_SUBJECT=CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O="DigiCert, Inc.", C=US
+TIMESTAMP_THUMBPRINT=51D9ABDA034973D84F4266ACA48248E6B369C439
+TIMESTAMP_NOTAFTER=2037-11-05 07:59:59
+SIZE=9765176
+SHA256=79F7871186B4589F2A926068956AF149D4948EAE78CC9EF14DC96F7C4C5F8B2C
+```
+
+- 时间戳：`http://timestamp.digicert.com` 可达并成功加入 DigiCert RFC3161 时间戳（**没有假装加了**）；证书到期后无时间戳的签名会失效，本版本签名带时间戳，历史签名可继续验证；新签名需在 2028-12-20 前用新叶子证书签。
+- 两个分支验证：PFX 分支签 release 三件套（Valid）；证书库指纹分支在 `.verify/round6/thumb-test/` 副本上同样签名成功（Valid / TS=True，随后已从 My 删除测试导入的叶子证书）。
+- 未导入根证书的机器：状态会是 `UnknownError`（根证书不受信），属预期；按 `docs/release/internal-signing.md` 部署根证书后复核即为 `Valid`。
+
+### 6.3 部署材料清单（交给信办/网信中心）
+
+| 材料 | 路径 | 说明 |
+|---|---|---|
+| 根证书（Base64 .cer） | `release/ZUEL-Student-Workstation-Internal-Root-CA.cer`（备份 `.signing/zuel-workstation-root-ca.cer`） | 导入受管电脑“受信任的根证书颁发机构”；只有公钥，可安全分发 |
+| 部署与核验说明 | `docs/release/internal-signing.md`（新增） | 体系说明、SmartScreen 真实预期、单机/GPO/Intune 部署步骤、验证清单、运维轮换、私钥泄露处置 |
+| 单机安装核验脚本 | `scripts/install-root-cert.ps1`（新增，UTF-8 BOM） | 管理员运行导入 `Cert:\LocalMachine\Root` 并核验三份安装包；`-VerifyOnly` 仅核验；支持 `-CertPath` / `-ReleaseDir` |
+| 已签名三件套 | `release/ZUEL 辅导员工作台-v2.8.5-{绿色版.exe,安装程序.exe,单位部署.msi}` | 同名包替换此前未签名 2.8.5；SHA256 见 6.2 |
+
+**信办需要做的两件事**：① 通过 GPO / Intune（或单机脚本）把根证书部署到校内受管电脑受信任根；② 分发带签名的 2.8.5 三件套并按文档验证清单核验 `Status=Valid`。
+
+入口链接已补在 `README.md` 下载区、`docs/platforms/windows.md`、`docs/platforms/README.md`、`apps/desktop/README.md`、`AGENTS.md §7`、`PROJECT-HANDOFF.md`、`docs/REPO-MAP.md`、`scripts/README.md`；`docs/release/windows-signing.md`、`release/install-notes.txt`、`scripts/release-notes.md`、`CHANGELOG.md` 已同步为“校内自签已签名”现状并保留公信证书方案对比。
+
+### 6.4 验证结果
+
+**签名与部署脚本验证**
+
+| 检查 | 结果 |
+|---|---|
+| `scripts/pack/sign-release.ps1` PFX 分支签 release 三件套 | exit 0，三文件签名成功（带 RFC3161 时间戳） |
+| `Get-AuthenticodeSignature`（根证书已受信任） | 三文件均 `Valid`（详见 6.2） |
+| 证书库指纹分支（副本） | exit 0，三文件 `Valid`，TS=True；测试后清理 My 中临时叶子证书 |
+| `scripts/install-root-cert.ps1 -VerifyOnly`（PowerShell 7） | exit 0，`Valid 3，非 Valid 0` |
+| `scripts/install-root-cert.ps1`（非管理员） | 明确报错“需要以管理员身份运行”，exit 1（预期） |
+| Windows PowerShell 5.1 解析 + `-VerifyOnly` | 解析 0 错误；`Valid 3，非 Valid 0`，exit 0 |
+| 根证书 Base64 校验 | 首行 `-----BEGIN CERTIFICATE-----`，29 行，SHA256 `FA9F...8852` |
+| 本机证书库 | `Cert:\CurrentUser\Root` 有根证书公钥（指纹 `1C36...C265`）；`Cert:\CurrentUser\My` 无 ZUEL 证书 |
+| `scripts/install-root-cert.ps1` 的 `LocalMachine\Root` 导入分支 | 本会话非管理员，**未实际执行导入**（如实说明）；脚本解析、非管理员报错、`-VerifyOnly` 均已实测；本机 Valid 验证通过向 `CurrentUser\Root` 导入根公钥完成 |
+
+**既有回归（2026-12-20 最终复跑，日志在 `.verify/testlogs-r6/`，被 gitignore）**
+
+| 检查 | 结果 | 退出码 |
+|---|---|---|
+| `node scripts/sync/build-desktop.js` | 原型 2842.7 KB → 桌面 2913.1 KB | 0 |
+| `node scripts/test/check-syntax.js shared/workstation.html` | 8 个 script 块语法通过 | 0 |
+| `node scripts/test/test-desktop.js apps/desktop/src/index.html` | 28/28 | 0 |
+| `node scripts/test/test-award-filter.js shared/workstation.html` | 42 ✓ / 0 ✗ | 0 |
+| `node scripts/test/test-multisort.js shared/workstation.html` | 41 ✓ / 0 ✗ | 0 |
+| `node scripts/test/test-delete-backup.js shared/workstation.html` | 32 ✓ / 0 ✗ | 0 |
+| `node scripts/test/test-library.js shared/workstation.html` | 132 ✓ / 0 ✗ | 0 |
+| `node scripts/test/test-v196.js shared/workstation.html` | 315 ✓ / 0 ✗ | 0 |
+| `node scripts/test/test-week-calib.js shared/workstation.html` | 38 通过 / 0 失败 | 0 |
+| `node scripts/test/test-import.js shared/workstation.html` | 165 ✓ / 0 ✗ | 0 |
+| `node scripts/test/sortcheck.mjs` | 22/22 | 0 |
+
+无任何测试由通过转失败；本轮未改 `shared/workstation.html`、版本号与数据格式，只改脚本/文档，且 `git status` 确认无产品代码改动。
+
+### 6.5 运维与轮换计划
+
+- **有效期**：根 CA 2026-12-20 ~ 2036-12-20（10 年）；叶子证书 2026-12-20 ~ 2028-12-20（2 年）。
+- **提醒**：建议维护者/信办在 **2028-06-20**（叶子到期前 6 个月）与 **2034-12-20**（根到期前 2 年）设置日历提醒。
+- **轮换叶子**：用现有根 CA 私钥签发新代码签名证书（2 年）→ 导出 PFX 与口令 → 用 `scripts/pack/sign-release.ps1` 重新签 `release/` 当前版本 → 替换发布包（版本号不变时需明确提醒老师替换旧包）。
+- **轮换根 CA**：生成新根 → 新根签新叶子 → 在 GPO/Intune 同时部署新旧根（过渡期）→ 发布新签名包 → 过渡期结束后移除旧根；旧根按泄露处置或归档。
+- **私钥泄露处置**：叶子泄露立即用根重签新叶子并替换包；根私钥泄露立即通知信办从 GPO/Intune 移除该根、生成全新根与叶子、全量重签并重新部署，按学校安全事件流程上报。
+- **离职交接**：交接根 CA PFX、叶子 PFX、两处口令文件、`docs/release/internal-signing.md`、GPO/Intune 配置与 release 签名包；交接后建议换口令重新导出 PFX。
+- **禁止**：不要把根证书加入公共信任根/公共根证书计划；不要把私钥或口令放进 Git、群聊、公共网盘或第三方在线服务。
+
+### 6.6 根 CA 私钥保管提醒与口令交付说明
+
+- ⚠️ **根 CA 私钥丢失 = 无法再签发新的代码签名证书，也无法给新机器做新的受信任分发**（只能被迫换根，全校受管电脑重新部署根证书）。请务必尽快把 `.signing/zuel-workstation-root-ca.pfx` 与口令做离线备份（建议离线 U 盘 + 口令分开单独保管，例如两处离线介质/密码管理器，交由学院或学校指定责任人保管）；`.signing/` 被 gitignore 忽略，不能当作唯一备份。
+- 私钥文件位置：`.signing/zuel-workstation-root-ca.pfx`（根 CA，4494 字节）、`.signing/zuel-workstation-codesign.pfx`（叶子，6030 字节）。
+- 口令文件位置：`.signing/root-ca-password.txt`（根 CA PFX 口令）、`.signing/codesign-password.txt`（叶子 PFX 口令）——均为随机生成的 32 字符，**没有写入本文件、任何被提交的文件或仓库**；已在最终回复中直接交付吴老师，请按 6.5 / `docs/release/internal-signing.md` 第 6 节离线备份。
+- 本地生成脚本（仅作记录、不入库）：`.signing/create-internal-ca.ps1`、`.signing/sign-2.8.5-internal.ps1` 等都在被忽略的 `.signing/` 内。
+
+### 6.7 回退方法
+
+```powershell
+# 撤掉第六轮（回到第五轮提交 e774529；不动已推送历史）
+git reset --hard e77452961e61ae6e56230ee79aec831e1ac05a6f
+node scripts/sync/build-desktop.js
+
+# 如需恢复未签名的 2.8.5 release 三件套（二进制，不入库）：从 target/release 重新整理
+python scripts/pack/pack-release.py
+
+# 如需撤销本机当前用户受信任根（本机验证时导入的）
+certutil -user -delstore Root 1C3647CC5D38D54EDA8F954AC34FE9332149C265
+```
+
+- 若第六轮提交已推送且要保留历史，改用 `git revert <第六轮提交 hash>`。
+- `.signing/` 含私钥与口令，不在 git 管理范围，回退 git 不会删除；如需清理请先确认离线备份完毕。
+
+### 6.8 未解决项 / 需拍板
+
+- 是否同时申请公信 OV / EV / SignPath Foundation 等以支持校外分发（自签体系不解决校外 SmartScreen，见 `docs/release/internal-signing.md` 第 7 节）。
+- 是否把签名接入 Tauri 构建（`bundle.windows.signCommand`）或打包流程（当前为手动执行脚本，未改 `tauri.conf.json`）。
+- 根 CA 私钥离线备份的负责部门/保管人（建议信办或学院指定专人），以及 2028 年叶子轮换、2034 年根轮换的提醒机制。
+- 第六轮为本地提交（仅脚本与文档），**未 push、未合并回主目录、未建 PR**，待主对话核对后统一处理。
+
+---
+
+## 第五轮：版本升至 2.8.5、代码签名准备与分发说明
 
 > 本轮为发布工程与分发准备，不改产品业务逻辑；版本号按用户明确指定由 2.8.4 升至 2.8.5。按用户要求：不 push、不合并回主目录、不建 PR。
 

@@ -6,7 +6,7 @@
 | 构建 | `cd apps/desktop && npm run build` |
 | 产物 | `release/ZUEL 辅导员工作台-v<版本>-{绿色版.exe,安装程序.exe,单位部署.msi}` |
 | 发布 | GitHub Releases（安装包不入库） |
-| 现状 | v2.8.5；**未做代码签名**（本机无正式证书），新机器会被 SmartScreen / 杀软提示；签名准备件见 `docs/release/windows-signing.md` |
+| 现状 | v2.8.5；已用**校内自签代码签名证书**签名（根证书需校内受信部署；校外/未信任机器仍可能触发 SmartScreen / 杀软提示）；部署说明见 `docs/release/internal-signing.md` |
 
 ## 三个包怎么选
 
@@ -26,7 +26,9 @@ Windows 10 / 11 64 位 + Microsoft Edge WebView2 运行时
 ## 相关文档
 
 - 壳层说明与红线：`apps/desktop/README.md`
-- 签名步骤：`docs/release/windows-signing.md`
+- 校内自签根证书部署（GPO / Intune / 单机脚本）：`docs/release/internal-signing.md`
+- 签名步骤与公信证书选型：`docs/release/windows-signing.md`
+- 根证书安装核验脚本：`scripts/install-root-cert.ps1`
 - 设计规范：`docs/design/windows-design-system.md`、`docs/design/visual-design-spec.md`
 - 出包脚本：`scripts/pack/pack-release.py`、`scripts/pack/publish-release.py`
 - macOS 版由 `.github/workflows/build-macos.yml` 云端出 dmg（临时签名）

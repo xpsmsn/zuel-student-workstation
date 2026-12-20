@@ -4,7 +4,7 @@
 
 | 平台 | 代码 | 构建入口 | 发布渠道 | 现状 |
 |---|---|---|---|---|
-| [Windows](windows.md) | `apps/desktop/` | `cd apps/desktop && npm run build` | GitHub Releases | v2.8.5，未签名（签名脚本已就绪） |
+| [Windows](windows.md) | `apps/desktop/` | `cd apps/desktop && npm run build` | GitHub Releases | v2.8.5，校内自签已签名（根证书需校内受信部署，见 `docs/release/internal-signing.md`） |
 | [安卓](android.md) | `apps/android-webview/` | `bash build.sh` | GitHub Release 附件 | v2.4.11，debug 签名 |
 | [iOS](ios.md) | `apps/harmony/.arkui-x/ios/`（生成物） | `scripts/build-ios.sh` / CI | 未发布 | 等开发者证书 |
 | [鸿蒙](harmony.md) | `apps/harmony/` | DevEco / `scripts/build-*.sh` | AppGallery Connect | 见 `apps/harmony/README.md` |

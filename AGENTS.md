@@ -83,7 +83,7 @@ cd apps/harmony && bash scripts/build-and-install.sh
   排查这类问题先看错误日志与 webview2 子进程，**不要**改窗口创建顺序来「修」。
 - `Cargo.toml` **不要**加回 `panic = "abort"`；启动失败时由 panic hook 弹原生
   `MessageBox` 并写日志（`%TEMP%\zuel-workstation-error.log`），不静默退出。
-- 发布产物未签名会被 SmartScreen / 杀软提示；正式分发前需代码签名（见 §7）。
+- 发布产物未签名或未部署受信任根证书会被 SmartScreen / 杀软提示；签名与部署见 §7。
 - 可执行文件允许中文文件名，内部及外部调用一律用 Unicode API；
   批处理启动器（`release/启动工作台.bat`）需保存为 GBK/ANSI 编码（cmd 默认代码页 936），
   或在脚本首行加 `chcp 65001 >nul` 后存为 UTF-8。
@@ -101,12 +101,13 @@ cd apps/harmony && bash scripts/build-and-install.sh
 
 - 桌面版安装包走 GitHub Releases（`release/*.exe|msi|dmg` 不入库，`.gitignore` 已忽略）。
 - 鸿蒙 `.app` 走 AppGallery Connect「软件包管理」，**不走 GitHub Releases**。
-- 桌面版产物目前**未签名**（`Get-AuthenticodeSignature` = NotSigned）→ 会被 SmartScreen /
-  杀软提示「危险」。根本解法是购买 OV/EV 代码签名证书并接入签名流程（步骤与证书获取路径对比见
-  `docs/release/windows-signing.md`）；签名准备脚本为 `scripts/pack/sign-release.ps1`
-  （从环境变量 `SIGN_CERT_PFX` / `SIGN_CERT_PASSWORD` / `SIGN_TIMESTAMP_URL` 或证书库指纹
-  `SIGN_CERT_THUMBPRINT` 读取，缺证书明确报错退出；证书与私钥材料不入库）。删掉启动期杀进程逻辑只是
-  消除「像恶意软件」的行为特征。
+- 桌面版 v2.8.5 起已使用**校内自签根 CA 签发的代码签名证书**签名（校内受管电脑导入根证书后
+  `Get-AuthenticodeSignature` = Valid；校外/未信任机器仍可能 SmartScreen 提示）→ 部署与运维见
+  `docs/release/internal-signing.md`，公信 OV/EV 等校外方案对比见 `docs/release/windows-signing.md`。
+  签名脚本为 `scripts/pack/sign-release.ps1`（从环境变量 `SIGN_CERT_PFX` / `SIGN_CERT_PASSWORD` /
+  `SIGN_TIMESTAMP_URL` 或证书库指纹 `SIGN_CERT_THUMBPRINT` 读取，缺证书明确报错退出）；
+  根 CA / 叶子证书 PFX 与口令只在被忽略的 `.signing/`，**绝不入库**，根 CA 私钥需离线备份。
+  删掉启动期杀进程逻辑只是消除「像恶意软件」的行为特征。
 
 ## 8. 目录变更后怎么维护本文档
 

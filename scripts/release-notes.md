@@ -4,16 +4,15 @@
 
 ### 变更
 - 版本号升至 **2.8.5**（唯一来源 `apps/desktop/package.json`），同步桌面端安装包、应用内版本号、引用信息与发布文档。
-- 完善 Windows 代码签名准备：`scripts/pack/sign-release.ps1` 从环境变量
-  `SIGN_CERT_PFX` / `SIGN_CERT_PASSWORD` / `SIGN_TIMESTAMP_URL`（或证书库指纹 `SIGN_CERT_THUMBPRINT`）
-  读取证书，缺证书会明确报错退出；拿到正式 OV/EV 证书后可在打包完成后一条命令给三个包签名，
-  详见 `docs/release/windows-signing.md`。
+- Windows 代码签名：建立校内自签根 CA 与代码签名证书体系（零公信 CA 费用），并用其重新签名
+  v2.8.5 三件套（同名包替换此前未签名包）；校内受管电脑部署根证书后可验证为有效发布者，
+  部署（GPO / Intune / 单机脚本）、验证与轮换见 `docs/release/internal-signing.md`。
 - 明确字段口径：`家庭电话` 与 `家长电话` 保持两个独立字段，不做互补合并（当前产品已符合，无需改动）。
 - 本版不含新的功能逻辑改动，数据格式与本机数据目录未变，可直接覆盖安装。
 
-> ⚠️ 本版安装包**仍未做代码签名**（当前构建机没有正式代码签名证书）。Windows 首次运行可能出现
-> SmartScreen / 杀软提示，选择「仍要运行 / 信任」即可；正式对外分发前请先按
-> `docs/release/windows-signing.md` 完成签名。
+> ⚠️ 本版使用**校内自签证书**签名（根证书需校内受信部署）：校内受管电脑导入根证书后可验证签名有效；
+> 校外 / 未导入根证书的电脑仍可能出现 SmartScreen / 杀软提示。若此前拿到同名未签名 2.8.5 包，
+> 请用本次带签名的包替换。部署说明见 `docs/release/internal-signing.md`。
 
 ---
 
