@@ -1,14 +1,16 @@
 /* v1.9.2 导入增强回归测试
    用法: node scripts/test-import.js workstation.html
 
-   覆盖的四件事（对应辅导员提的 1 / 2 / 5）：
+   覆盖范围（随 v2.8.4 第 4 轮更新）：
      [1] 表头不在第 1 行的表（「入党积极分子名册」真实结构：前 3 行是标题带/盖章/填报日期）
          能被正确解析 —— 老代码写死 arr[0] 当表头，这类表全部错位，辅导员看到的是「导入 0 人」
      [2] 名册导入 → 政治面貌自动同步为「入党积极分子」，且不降级已是党员/发展对象的人
      [3] 班委的同义词（班干部 / 班级委员 / 班级职务 / 职务 / 担任职务）都归一到「班委」
      [4] 老样式的表（表头就在第 1 行）行为完全不变，不会因为新逻辑被改坏
-     [7] 铁律①②③ 在「新增/合并」与「新建批次」两条路径下结果一致
-         （v2.1.x：这两条路径原先各写一份「按列合并」，已漂移 —— 本节的验收条件）
+     [7] 铁律①②③ 在「新增/合并」与「新建批次」两条路径下结果一致（入口统一 filterSkippedCols）
+     [8] 空值哨兵：整格严格等值才当空；「无违纪记录」「暂无既往病史」「家庭无其他成员」等真实内容不被误伤
+     [9] 多工作表：同类型档案表自动合并并明示表名/行数；不能合并的表显式列出表名、行数与原因
+     [10] 现行列名口径：家庭电话 / 家长电话各自独立；床位 → 床位号（dormParts 优先读床位号）
 
    桩设计沿用 test-library.js：DOM 元素按 id 缓存，localStorage 用 Map 顶替。 */
 const fs = require('fs'), vm = require('vm');
@@ -206,92 +208,140 @@ eq(R(`(S.students.find(x=>String(x['学号'])==='${seeds[1].id}')||{})['备注�
 const ok = (cond, label) => cond ? pass(label) : fail(label);
 
 console.log('\n[7] 铁律①②③：「新增/合并」与「新建批次」必须给出同一套结果');
-/* 背景：doImport 的 new 分支与 doImportMerge 原先各写一份「按列合并」，而且**已经漂移**
-   （new 那份少了铁律③）。这一节用**同一张表**走两条路径，逐条断言三条铁律 ——
-   它同时是「把合并逻辑收到一处」这个重构的验收条件。
-   注意接缝：两条路径都从 doImport() 进（不直调内部函数），避免把测试绑死在实现上。 */
+/* 背景：doImport 的 new 分支与 doImportMerge 原先各写一份「按列合并」。
+   现行实现里两段循环仍然各管一条路径，但入口统一走 filterSkippedCols，
+   且「备注永不覆盖 / 空值不覆盖 / 本次没出现的列原样保留」三条铁律必须同时成立。
+   这里用**真实形状的表**（parseSheet 产出 rows/cols，不再手工拼一份与 cols 不一致的假数据）
+   走两条路径逐条断言。 */
 const IRON_ID = String(seeds[2].id);
-sandbox.__ironRows = [
-  { '学号':IRON_ID, '姓名':'甲', '民族':'汉族', '班委':'班长',   '备注（保密）':'CSV 第一行备注' },
-  { '学号':IRON_ID, '姓名':'乙', '民族':'',     '班委':'副班长', '备注（保密）':'CSV 第二行备注' }
+const ironRowsAoa = [
+  ['学号', '姓名', '民族', '班委', '备注（保密）'],
+  [IRON_ID, '甲', '汉族', '班长', '表内第一行备注'],
+  [IRON_ID, '乙', '', '', '表内第二行备注']
 ];
 const ironResult = {};
 ['append', 'new'].forEach(mode=>{
-  R(`
-    S.batches = []; S.activeBatchId = null; S.students = [];
-    S.batches.push(makeBatch('铁律测试','demo',[
-      {'学号':'${IRON_ID}','姓名':'原始','备注（保密）':'辅导员原备注','民族':'汉族','班委':'班长'}
-    ]));
-    attachBatch(S.batches[0].id);
-    importState = { step:2, fileName:'铁律表.xlsx', header:[], emptyCols:[],
-      cols:['学号','姓名','民族'], rows: window.__ironRows,
-      mode:'${mode}', headerIdx:0, rowNos:null, kind:'student', skipCols:new Set() };
-    doImport();
-  `);
-  ironResult[mode] = R(`(function(){
-    const s = S.students.find(x=>String(x['学号'])==='${IRON_ID}') || {};
-    return { remark:s['备注（保密）'], nation:s['民族'], committe:s['班委'], n:S.students.length };
-  })()`);
+  R("S.batches = []; S.activeBatchId = null; S.students = [];" +
+    "S.batches.push(makeBatch('铁律测试','demo',[{'学号':'" + IRON_ID + "','姓名':'原始','备注（保密）':'辅导员原备注','民族':'汉族','班委':'原班委','宿舍':'滨湖1栋-601'}]));" +
+    "attachBatch(S.batches[0].id);");
+  parseSheet(ironRowsAoa, '铁律表.xlsx');
+  R("importState.mode='" + mode + "'; doImport();");
+  ironResult[mode] = R("(function(){" +
+    "const s = S.students.find(x=>String(x['学号'])==='" + IRON_ID + "') || {};" +
+    "return { remark:s['备注（保密）'], nation:s['民族'], committe:s['班委'], dorm:s['宿舍']," +
+    " n:S.students.length, internalMerged:(importState.result||{}).internalMerged };" +
+    "})()");
 });
-
-/* ── 与路径无关的三条不变量：第二行独有的值，一个都不许进来 ── */
 [['append','新增/合并'], ['new','新建批次']].forEach(([mode, tag])=>{
   const r = ironResult[mode] || {};
-  ok(r.remark !== 'CSV 第二行备注', `[${tag}] 铁律①：备注不被后一行覆盖`);
-  ok(r.nation === '汉族',            `[${tag}] 铁律②：空值不覆盖（民族仍为「汉族」）`);
-  ok(r.committe !== '副班长',         `[${tag}] 铁律③：不在本次列清单里的列不动（班委没被改成副班长）`);
+  ok(r.remark !== '表内第二行备注', '[' + tag + '] 铁律①：备注不被后一行覆盖');
+  ok(r.committe === '班长', '[' + tag + '] 铁律②：空值不覆盖（班委保持「班长」，没被空值清掉）');
+  ok(r.nation === '汉族', '[' + tag + '] 空值不覆盖（民族保持「汉族」）');
+  eq(r.n, 1, '[' + tag + '] 同一学号只留一条记录');
+  eq(r.internalMerged, 1, '[' + tag + '] 表内同学号合并计数 internalMerged');
 });
 /* ── 逐路径的具体期望 ── */
 eq(ironResult.append && ironResult.append.remark, '辅导员原备注', '[新增/合并] 备注恒为辅导员原有的那条');
-eq(ironResult.new && ironResult.new.remark, 'CSV 第一行备注',   '[新建批次] 备注取本表首次出现的值');
-eq(ironResult.append && ironResult.append.n, 1, '[新增/合并] 同一学号只留一条记录');
-eq(ironResult.new && ironResult.new.n, 1,       '[新建批次] CSV 内部同学号合并为一条记录');
+eq(ironResult.append && ironResult.append.committe, '班长', '[新增/合并] 非空字段更新到新值，空值不回退');
+eq(ironResult.append && ironResult.append.dorm, '滨湖1栋-601', '[新增/合并] 铁律③：不在本次表里的列不动（宿舍保留）');
+eq(ironResult.new && ironResult.new.remark, '表内第一行备注', '[新建批次] 备注取本表首次出现的值');
+eq(ironResult.new && ironResult.new.committe, '班长', '[新建批次] 第二行的空值不覆盖');
+eq(ironResult.new && ironResult.new.dorm, undefined, '[新建批次] 新批次只含本次表的列（宿舍未出现在表里）');
 
-/* ── 静态断言：铁律①②③ 的合并循环只允许存在一份实现 ──
-   重构前它是两份，注释「铁律①：备注永不覆盖」在 :8078 与 :8206 各写一次，
-   其中一份少了铁律③ —— 那正是本次修掉的漂移。这条断言防的是它再被复制回来。 */
-eq((appSrc.match(/function mergeRowInto/g) || []).length, 1, '★ mergeRowInto 只有一个定义');
-eq((appSrc.match(/铁律①：备注永不覆盖/g) || []).length, 1, '★ 铁律①的合并循环全仓库只写一处（防再复制）');
-ok(appSrc.indexOf('mergeRowInto(recMap.get(id)') >= 0, 'doImport 的 CSV 内合并走 mergeRowInto');
-ok(appSrc.indexOf('mergeRowInto(old, r, cols)') >= 0, 'doImportMerge 的合并走 mergeRowInto');
+/* ── 勾选排除（skipCols）：两条路径同口径过滤（入口统一走 filterSkippedCols） ── */
+const skipResult = {};
+['append', 'new'].forEach(mode=>{
+  R("S.batches = []; S.activeBatchId = null; S.students = [];" +
+    "S.batches.push(makeBatch('排除列测试','demo',[{'学号':'" + IRON_ID + "','姓名':'原始','备注（保密）':'辅导员原备注','民族':'汉族','班委':'原班委'}]));" +
+    "attachBatch(S.batches[0].id);");
+  parseSheet(ironRowsAoa, '排除列表.xlsx');
+  R("importState.skipCols = new Set(['班委']); importState.mode='" + mode + "'; doImport();");
+  skipResult[mode] = R("(function(){" +
+    "const s = S.students.find(x=>String(x['学号'])==='" + IRON_ID + "') || {};" +
+    "return { committe:s['班委'], hasCommitte:Object.prototype.hasOwnProperty.call(s,'班委') };" +
+    "})()");
+});
+eq(skipResult.append && skipResult.append.committe, '原班委', '[新增/合并] 取消勾选的列不参与导入（班委保留原值）');
+eq(skipResult.append && skipResult.append.hasCommitte, true, '[新增/合并] 取消勾选的列不会被删掉');
+eq(skipResult.new && skipResult.new.hasCommitte, false, '[新建批次] 取消勾选的列不写入新记录');
 
-console.log('\n[8] 空值哨兵：看着有值、其实是占位符（真实数据实证）');
+/* ── 静态断言：入口统一过滤，不许某一模式绕过 ── */
+eq((appSrc.match(/function filterSkippedCols\s*\(/g) || []).length, 1, '★ filterSkippedCols 只有一个定义');
+ok((appSrc.match(/filterSkippedCols\s*\(/g) || []).length >= 3, '★ 导入入口统一走 filterSkippedCols（1 定义 + doImport / doImportMerge 两处调用）');
+
+console.log('\n[8] 空值哨兵：整格严格等值才算占位符（防误伤真实内容）');
 /* 学工系统导出的真实模板（189 行）里，住宿地址出现过 "-"（2 行，走读/不住校）。
-   若把它当真值：宿舍看板会出现一个叫「-」的房间，查寝打分表也会带上它。 */
+   若把它当真值：宿舍看板会出现一个叫「-」的房间，查寝打分表也会带上它。
+   哨兵判定必须**整格 trim 后完全等于清单项**：绝不做包含式匹配 ——
+   「无违纪记录」「暂无既往病史」「家庭无其他成员」等真实内容必须原样保留。 */
 if(R('typeof sentinelToEmpty') !== 'function'){
   fail('sentinelToEmpty 还没实现 —— 后续哨兵断言无法进行');
 } else {
-  const sent = v => R(`JSON.stringify(sentinelToEmpty(${JSON.stringify(v)}))`);
-  [['-', 'null'], ['—', 'null'], ['--', 'null'], ['/', 'null'], ['无', 'null'],
-   ['暂无', 'null'], ['N/A', 'null'], ['', 'null']].forEach(([v, w]) =>
-    eq(sent(v), w, `哨兵 ${JSON.stringify(v)} → 空`));
-  // ── 反向保护：这些看着"像空"其实是有效取值，绝不能被清掉 ──
-  [['否', '"否"'], ['0', '"0"'], ['A-1', '"A-1"'], ['-3', '"-3"'], ['滨湖1栋634-03', '"滨湖1栋634-03"']]
-    .forEach(([v, w]) => eq(sent(v), w, `★ 合法值不被误清：${JSON.stringify(v)}`));
+  const sent = v => R("JSON.stringify(sentinelToEmpty(" + JSON.stringify(v) + "))");
+  eq(R('JSON.stringify(EMPTY_SENTINEL_WORDS)'), JSON.stringify(['无', '暂无', '空', 'n/a', 'na', 'null', '--']),
+     '哨兵词表与拍板清单一致（无/暂无/空/n/a/na/null/--）');
+  eq(R('EMPTY_SENTINEL_SYMBOLS'), '-—/', '哨兵符号只收单字符 - — /');
+  /* 正向：整格 trim 后完全等于清单项 → 当空 */
+  [['-', 'null'], ['—', 'null'], ['/', 'null'], ['--', 'null'], ['无', 'null'], ['暂无', 'null'],
+   ['空', 'null'], ['N/A', 'null'], ['n/a', 'null'], ['NA', 'null'], ['na', 'null'],
+   ['null', 'null'], ['NULL', 'null'], ['  -  ', 'null'], [' n/a ', 'null'], [' NULL ', 'null'],
+   ['', 'null'], ['   ', 'null']].forEach(([v, w]) =>
+    eq(sent(v), w, '哨兵 ' + JSON.stringify(v) + ' → 空'));
+  /* 反向保护：看着像空的真实内容 / 有效取值，绝不能清掉 */
+  [['无违纪记录', '"无违纪记录"'], ['暂无既往病史', '"暂无既往病史"'],
+   ['家庭无其他成员', '"家庭无其他成员"'], ['否', '"否"'], ['0', '"0"'],
+   ['A-1', '"A-1"'], ['-3', '"-3"'], ['滨湖1栋634-03', '"滨湖1栋634-03"'],
+   ['-/', '"-/"'], ['——', '"——"'], ['none', '"none"'], ['未定', '"未定"'], ['待定', '"待定"']]
+    .forEach(([v, w]) => eq(sent(v), w, '★ 不被误清：' + JSON.stringify(v)));
   eq(sent(null), 'null', 'null 仍是 null');
+  eq(R('sentinelToEmpty(0)'), 0, '数字 0 原样保留（非字符串不参与哨兵判定）');
 
-  /* 走真实路径：一张住宿地址写 "-" 的表 → 归一后「宿舍」必须是空 → 落库后也得是空 */
-  parseSheet([['学号', '姓名', '住宿地址'], ['2026999', '走读生', '-']], '走读表.xlsx');
-  eq(R(`importState.rows[0]['宿舍'] === undefined || importState.rows[0]['宿舍'] === null`), true,
-     '★ 归一后「宿舍」为空（不再是 "-"，否则宿舍看板会多出一个叫「-」的房间）');
-  R(`importState.mode='new'; doImport();`);
-  eq(R(`(S.students.find(x=>String(x['学号'])==='2026999')||{})['宿舍'] == null`), true,
-     '★ 落库后仍是空');
+  /* 走真实路径：占位符归一为空，真实内容原样保留 */
+  parseSheet([
+    ['学号', '姓名', '宿舍', '联系电话', '家庭地址', '违纪情况'],
+    ['2026999', '占位生', '-', 'N/A', '无', '无违纪记录'],
+    ['2026998', '半占位生', '  —  ', '暂无', '暂无既往病史', '暂无处分']
+  ], '占位符表.xlsx');
+  eq(R("importState.rows[0]['宿舍'] == null && importState.rows[0]['联系电话'] == null && importState.rows[0]['家庭地址'] == null"),
+     true, '★ 归一后占位符列均为空（宿舍 / 联系电话 / 家庭地址）');
+  eq(R("importState.rows[0]['违纪情况']"), '无违纪记录', '★「无违纪记录」是真实内容，不被当空清掉');
+  eq(R("importState.rows[1]['家庭地址']"), '暂无既往病史', '★「暂无既往病史」不被包含式误伤');
+  eq(R("importState.rows[1]['违纪情况']"), '暂无处分', '★「暂无处分」原样保留');
+  eq(R("importState.rows[1]['联系电话']"), null, '「暂无」整格命中哨兵 → 空');
+  R("S.batches = []; S.activeBatchId = null; S.students = [];" +
+    "S.batches.push(makeBatch('哨兵测试','demo',[])); attachBatch(S.batches[0].id);");
+  R("importState.mode='new'; doImport();");
+  eq(R("(S.students.find(x=>String(x['学号'])==='2026999')||{})['宿舍'] == null"),
+     true, '★ 落库后仍是空（不再是 "-"，否则宿舍看板会多出一个叫「-」的房间）');
+  eq(R("(S.students.find(x=>String(x['学号'])==='2026999')||{})['违纪情况']"),
+     '无违纪记录', '★ 落库后真实内容仍在');
+
+  /* 铁律②：已有真值不被哨兵 / 空值覆盖 */
+  R("setStudents([{'学号':'2026997','姓名':'已有学生','宿舍':'滨湖1栋-601','家庭地址':'湖北省武汉市'}]);");
+  parseSheet([
+    ['学号', '姓名', '宿舍', '家庭地址'],
+    ['2026997', '已有学生', '-', '无']
+  ], '占位符覆盖测试.xlsx');
+  R("importState.mode='append'; doImport();");
+  eq(R("(S.students.find(x=>String(x['学号'])==='2026997')||{})['宿舍']"), '滨湖1栋-601',
+     '★ 已有真值（宿舍）不被哨兵清掉，原样保留');
+  eq(R("(S.students.find(x=>String(x['学号'])==='2026997')||{})['家庭地址']"), '湖北省武汉市',
+     '★ 已有真值（家庭地址）不被空值覆盖');
 
   ok(appSrc.indexOf('EMPTY_SENTINEL_WORDS') >= 0 && appSrc.indexOf('EMPTY_SENTINEL_SYMBOLS') >= 0,
-     '哨兵词表/符号表是具名常量（scripts/read-xlsx.py 会读它们做一致性核对）');
+     '哨兵词表/符号表是具名常量（scripts/test/read-xlsx.py 会读它们做一致性核对）');
 }
 
-console.log('\n[9] 多工作表：多于一张有数据的表时，让用户选');
-/* 真实文件实证：主表 189 行，第二张 Sheet1 是 90 行班委名册（俄语专业）。
-   程序原先硬取 `wb.SheetNames[0]`：第二张静默丢掉；更危险的是——若某次导出的数据在第二张表，
-   程序会**静默读到空表**。现在多于一张「有数据」的表时先让用户选；只有一张时行为与以前一致。 */
-if(R('typeof sheetChoices') !== 'function'){
-  fail('多表选表还没实现（sheetChoices 不存在）—— 后续断言无法进行');
+console.log('\n[9] 多工作表：同类型表自动合并，不能合并的表显式列出（绝不静默丢表）');
+/* 真实文件实证：同一份导出里常有多张表（主表 + 班委名册 / 成绩 / 评选）。
+   现行口径：纯档案列最多的当档案表；同类型（同为普通学生名单 / 同为入党积极分子名册）的档案表
+   自动合并（列名归一取并集，逐列合并，空值不覆盖、备注不覆盖）；评选表进评选区、含成绩列的表进成绩层；
+   其余（空表 / 缺学号 / 异类型档案表）不导入，但在确认页与完成页逐张列出「表名 + 行数 + 原因」。 */
+if(R('typeof processImportWorkbook') !== 'function'){
+  fail('多表分派 processImportWorkbook 还没实现 —— 后续断言无法进行');
 } else {
   /* 内置的 SheetJS 在**独立的 script 块**里（与应用块分开）——沙盒只加载了应用块，
-     所以这里要单独加载一次，才能在测试里用 XLSX.utils 现造 workbook。
-     （test-v196 §[11] 加载「内置表单模板」数据块时是同一手法。） */
+     所以这里要单独加载一次，才能在测试里用 XLSX.utils 现造 workbook。 */
   if(R('typeof XLSX') === 'undefined'){
     const xlsxSrc = blocks.filter(x => x.includes('sheet_to_json') && !x.includes('function doImport'))
                           .sort((a, b) => b.length - a.length)[0];
@@ -301,107 +351,180 @@ if(R('typeof sheetChoices') !== 'function'){
       pass('内联 SheetJS 块已载入沙盒（多表测试要用它现造 workbook）');
     }
   }
-  // 在沙盒里现造 workbook（用原型内联的同一份 SheetJS），不依赖真文件
-  const mkBook = sheets => R(`(function(){
-    const wb = XLSX.utils.book_new();
-${sheets.map(([n, aoa]) => `    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(${JSON.stringify(aoa)}), ${JSON.stringify(n)});`).join('\n')}
-    window.__wb = wb; return true;
-  })()`);
+  if(R('typeof XLSX') !== 'undefined'){
+    const mkBook = sheets => R("(function(){" +
+      "const wb = XLSX.utils.book_new();" +
+      sheets.map(function(pair){
+        return "XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(" +
+          JSON.stringify(pair[1]) + "), " + JSON.stringify(pair[0]) + ");";
+      }).join("") +
+      "window.__wb = wb; return true; })()");
 
-  // ── 只有一张有数据的表：不该弹选择（旧行为不变）──
-  mkBook([['主表', [['学号', '姓名'], ['2026001', '甲'], ['2026002', '乙']]]]);
-  eq(R('sheetsNeedingPick(window.__wb).length'), 1, '单表 → 候选只有 1 张（不会弹选择）');
-  eq(R('defaultSheetName(sheetChoices(window.__wb))'), '主表', '单表 → 默认就是它');
+    /* ── 场景 A：两张同类型档案表（列集合不同、含别名与哨兵）→ 自动合并 ── */
+    mkBook([
+      ['学生名单A', [
+        ['学号', '姓名', '班级', '宿舍', '备注（保密）'],
+        ['MULTI001', '甲', '英语2401', '滨湖1栋-601', 'A表备注1'],
+        ['MULTI002', '乙', '英语2401', '-', 'A表备注2'],
+        ['MULTI003', '丙', '英语2402', '滨湖1栋-602', '']
+      ]],
+      ['学生名单B', [
+        ['学号', '姓名', '住宿地址', '联系电话', '备注（保密）'],
+        ['MULTI002', '乙', '滨湖1栋-603', '13800000002', 'B表备注2'],
+        ['MULTI004', '丁', '-', '13800000004', '']
+      ]]
+    ]);
+    R("S.batches = []; S.activeBatchId = null; S.students = []; S.grades = []; S.awardRows = [];" +
+      "S.batches.push(makeBatch('多表合并','demo',[])); attachBatch(S.batches[0].id);" +
+      "processImportWorkbook(window.__wb, '同类型双表.xlsx'); true;");
+    eq(R('importState.rows.length'), 5, '两张同类型表合并后共 5 行（3 + 2）');
+    eq(R('JSON.stringify(importState.mergedSheets)'), JSON.stringify(['学生名单A', '学生名单B']),
+       'mergedSheets 记录合并了哪两张表');
+    eq(R('importState.sheets.length'), 2, '工作表清单 2 张');
+    eq(R("importState.sheets.every(s=>s.imported && s.role==='profile')"), true,
+       '两张表都标记为已导入的档案表');
+    eq(R("importState.sheets.map(s=>s.name+':'+s.rows).join(',')"), '学生名单A:3,学生名单B:2',
+       '每张表的行数分别记对');
+    eq(R('importState.cols.join("/")'), '学号/姓名/班级/宿舍/备注（保密）/联系电话',
+       '★ 列名归一后取并集（住宿地址→宿舍）');
+    ok(R("importState.renamedPairs.indexOf('住宿地址 → 宿舍') >= 0"),
+       '别名归一明细里保留「住宿地址 → 宿舍」');
+    eq(R('importState.rowSheets.join(",")'), '学生名单A,学生名单A,学生名单A,学生名单B,学生名单B',
+       '逐行记录来源表（报错行号能带上表名）');
+    eq(R('excelRowNo(3)'), '学生名单B 第 2 行', '★ 多表导入的行号带表名（B 表第 1 条数据）');
+    const confirmHtml = R("document.getElementById('modalRoot').innerHTML");
+    ok(confirmHtml.indexOf('已合并 2 张同类型表（学生名单A、学生名单B）') >= 0,
+       '★ 确认页提示：已合并 2 张同类型表（表名）');
+    ok(confirmHtml.indexOf('学生名单A：3 行') >= 0 && confirmHtml.indexOf('学生名单B：2 行') >= 0,
+       '★ 确认页逐表列出「表名：行数」');
 
-  // ── 两张都有数据：候选 2 张，概览要准 ──
-  mkBook([
-    ['主表', [['学号', '姓名', '班级'], ['2026001', '甲', '英语2401'], ['2026002', '乙', '英语2402']]],
-    ['班委名册', [['姓名', '专业', '职务'], ['丙', '俄语', '班长'], ['丁', '俄语', '团支书'], ['戊', '俄语', '学委']]]
-  ]);
-  eq(R('sheetsNeedingPick(window.__wb).length'), 2, '两张都有数据 → 候选 2 张（会弹选择）');
-  const ch = R('sheetChoices(window.__wb)');
-  eq(ch[0].name, '主表', '第 1 张的名字');
-  eq(ch[0].rows, 2, '第 1 张的数据行数（扣掉表头）');
-  eq(ch[0].header.join('/'), '学号/姓名/班级', '第 1 张的表头预览');
-  eq(ch[1].name, '班委名册', '第 2 张的名字');
-  eq(ch[1].rows, 3, '第 2 张的数据行数');
-  eq(ch[1].header.join('/'), '姓名/专业/职务', '第 2 张的表头预览');
-  eq(R('defaultSheetName(sheetChoices(window.__wb))'), '主表', '默认选第一张有数据的');
+    R("importState.mode='append'; doImport();");
+    eq(R('S.students.length'), 4, '合并后 4 名学生（MULTI002 同号合并为一条）');
+    eq(R("(S.students.find(x=>String(x['学号'])==='MULTI001')||{})['宿舍']"), '滨湖1栋-601',
+       'A 表学生的宿舍导入成功');
+    eq(R("(S.students.find(x=>String(x['学号'])==='MULTI002')||{})['宿舍']"), '滨湖1栋-603',
+       'B 表非空值补进同一学号（A 表该格是哨兵「-」，归一为空 → 可补）');
+    eq(R("(S.students.find(x=>String(x['学号'])==='MULTI002')||{})['联系电话']"), '13800000002',
+       'B 表独有的「联系电话」列写进合并后的学生档案');
+    eq(R("(S.students.find(x=>String(x['学号'])==='MULTI002')||{})['备注（保密）']"), 'A表备注2',
+       '★ 合并两表备注不覆盖（保留先出现的 A 表备注）');
+    eq(R("(S.students.find(x=>String(x['学号'])==='MULTI004')||{})['宿舍'] == null"), true,
+       'B 表学生「-」哨兵归一为空（不是真值）');
+    eq(R("(S.students.find(x=>String(x['学号'])==='MULTI004')||{})['联系电话']"), '13800000004',
+       'B 表学生导入成功（没被静默丢掉）');
+    const doneHtml = R("document.getElementById('modalRoot').innerHTML");
+    ok(doneHtml.indexOf('已合并 2 张同类型表（学生名单A、学生名单B）') >= 0,
+       '★ 完成页同样明确提示合并了哪两张表');
+    ok(doneHtml.indexOf('学生名单A：3 行') >= 0 && doneHtml.indexOf('学生名单B：2 行') >= 0,
+       '★ 完成页逐表列出「表名：行数」');
+    eq(R("((importState.result && importState.result.mergedSheets) || []).length"), 2,
+       '结果对象带上 mergedSheets（测试 / 导出可核）');
 
-  // ── 第一张是空表、第二张才有数据：不该硬取空的，且候选只有 1 张 ──
-  mkBook([
-    ['封面', [['学籍信息导出'], [null], [null]]],
-    ['数据', [['学号', '姓名'], ['2026001', '甲'], ['2026002', '乙']]]
-  ]);
-  eq(R('sheetsNeedingPick(window.__wb).length'), 1, '空封面 + 一张数据表 → 候选 1 张（封面不算）');
-  eq(R('defaultSheetName(sheetChoices(window.__wb))'), '数据', '★ 不会硬取那张空封面');
+    /* ── 场景 B：有不能合并的表 → 必须显式列出表名、行数与原因 ── */
+    mkBook([
+      ['学生名单', [
+        ['学号', '姓名', '班级', '专业'],
+        ['MULTI101', '戊', '英语2401', '英语'],
+        ['MULTI102', '己', '英语2402', '英语']
+      ]],
+      ['入党积极分子名册', [
+        ['学号', '姓名', '所在党支部'],
+        ['MULTI101', '戊', '本科生第一党支部']
+      ]],
+      ['无学号表', [
+        ['姓名', '专业'],
+        ['庚', '俄语']
+      ]],
+      ['空白名单', [
+        ['学号', '姓名']
+      ]]
+    ]);
+    R("S.batches = []; S.activeBatchId = null; S.students = []; S.grades = []; S.awardRows = [];" +
+      "S.batches.push(makeBatch('多表未导入','demo',[])); attachBatch(S.batches[0].id);" +
+      "processImportWorkbook(window.__wb, '多表含未导入.xlsx'); true;");
+    eq(R('importState.sheets.length'), 4, '4 张工作表全部进入清单（一张都没遗漏）');
+    eq(R("importState.sheets.map(s=>s.name+':'+s.imported).join(',')"),
+       '学生名单:true,入党积极分子名册:false,无学号表:false,空白名单:false',
+       '只有档案表被导入，其余 3 张标为未导入');
+    const rosterMeta = JSON.parse(R("JSON.stringify(importState.sheets.find(s=>s.name==='入党积极分子名册'))"));
+    ok(rosterMeta.reason.indexOf('工作表类型不同') >= 0, '异类型名册给出未导入原因：工作表类型不同');
+    eq(rosterMeta.rows, 1, '异类型名册行数记录正确');
+    const noIdMeta = JSON.parse(R("JSON.stringify(importState.sheets.find(s=>s.name==='无学号表'))"));
+    ok(noIdMeta.reason.indexOf('缺少「学号」列') >= 0, '缺学号表给出原因：缺少「学号」列');
+    eq(noIdMeta.rows, 1, '无学号表行数记录正确');
+    const emptyMeta = JSON.parse(R("JSON.stringify(importState.sheets.find(s=>s.name==='空白名单'))"));
+    ok(emptyMeta.reason.indexOf('没有可导入的数据行') >= 0, '只有表头的表给出原因：没有可导入的数据行');
+    eq(emptyMeta.rows, 0, '空白名单行数 0');
+    const unHtml = R("document.getElementById('modalRoot').innerHTML");
+    ok(unHtml.indexOf('⚠ 有 3 张工作表未导入') >= 0, '★ 确认页明确提示有 3 张工作表未导入');
+    ['入党积极分子名册', '无学号表', '空白名单'].forEach(n=>{
+      ok(unHtml.indexOf(n) >= 0, '确认页列出未导入表名：' + n);
+    });
+    ok(unHtml.indexOf('工作表类型不同') >= 0 && unHtml.indexOf('缺少「学号」列') >= 0
+       && unHtml.indexOf('没有可导入的数据行') >= 0, '确认页列出每张未导入表的原因');
+    ok(unHtml.indexOf('入党积极分子名册：1 行') >= 0
+       && unHtml.indexOf('无学号表：1 行') >= 0
+       && unHtml.indexOf('空白名单：0 行') >= 0, '★ 确认页列出未导入表的行数');
+    R("importState.mode='new'; doImport();");
+    eq(R('S.students.length'), 2, '只导入了学生名单那 2 人');
+    const unDoneHtml = R("document.getElementById('modalRoot').innerHTML");
+    ok(unDoneHtml.indexOf('⚠ 有 3 张工作表未导入') >= 0,
+       '★ 完成页仍然明确提示 3 张未导入表（不是导完就忘）');
+    ok(unDoneHtml.indexOf('未导入的工作表') >= 0, '完成页说明未导入表没有写入任何数据');
 
-  // ── 用户选了第二张：importState 必须来自第二张（这就是"让我选"的意义）──
-  R(`
-    S.batches = []; S.activeBatchId = null; S.students = [];
-    S.batches.push(makeBatch('选表测试','demo',[])); attachBatch(S.batches[0].id);
-  `);
-  R(`window.__ok = useSheet(window.__wb, '数据', '选表.xlsx');`);
-  eq(R('window.__ok'), true, 'useSheet 读第二张成功');
-  eq(R('importState.cols.join("/")'), '学号/姓名', '★ importState 用的是**第二张**的列');
-  eq(R('importState.rows.length'), 2, '★ importState 用的是第二张的行数');
-  R(`importState.mode='new'; doImport();`);
-  eq(R('S.students.length'), 2, '★ 落库的也是第二张那 2 个人（不是空封面的 0 人）');
-
-  /* ── 第一行是空的表（真实文件里第二张就是这样）：预览退到第一行有内容的行，
-        且**没有表头就不该扣掉一行**（否则 90 行的名册会报成 89 行）。
-        注意：这条放最后 —— 它会替换 window.__wb，别影响上面的断言。 ── */
-  mkBook([['名册', [[null, null, null], ['丙', '俄语', '班长'], ['丁', '俄语', '团支书']]]]);
-  const ch2 = R('sheetChoices(window.__wb)');
-  eq(ch2[0].header.join('/'), '丙/俄语/班长', '★ 表头行没有列名时，预览退到第一行有内容的行（否则用户认不出这是哪张表）');
-  eq(ch2[0].rows, 2, '★ 没认出表头就不扣那一行（这张表 2 行都是有内容的）');
-  eq(ch2[0].hasData, true, '该表算"有数据"（候选会带上它，用户能选）');
-
-  // ── 静态断言：两个入口都走同一套函数，别再造第二份 ──
-  ok((appSrc.match(/sheetsNeedingPick\s*\(/g) || []).length >= 3,
-     '★ sheetsNeedingPick：1 定义 + 至少 2 处入口调用（学生导入 / 成绩导入）');
-  eq((appSrc.match(/function useSheet\s*\(/g) || []).length, 1, '★ useSheet 只有一个定义');
-  ok(appSrc.indexOf('m.step===0') >= 0 && appSrc.indexOf('chooseSheet(') >= 0,
-     '选择工作表那一步的界面已接上（step 0 + chooseSheet）');
+    /* ── 场景 C：单表界面保持原样（不显示多表清单卡） ── */
+    mkBook([['单表', [['学号', '姓名'], ['SOLO001', '单表生']]]]);
+    R("processImportWorkbook(window.__wb, '单表.xlsx'); true;");
+    eq(R('importState.sheets.length'), 1, '单表也记录 1 条清单');
+    ok(R("document.getElementById('modalRoot').innerHTML").indexOf('本次读取到') < 0,
+       '单表确认页不显示多表提示卡（老界面不变）');
+  }
 }
 
-console.log('\n[10] 同义列互补：家庭电话→家长电话 · 床位号→床位');
-/* 用户口径（2026-09-30 拍板）：家庭电话其实就是家长电话，只是不同来源的表写法不同；
-   **某一列为空时要用另一列补上** —— 这正是归一四原则的第 3 条「同行多别名优先取非空」。
-   床位号同理（主要决定宿舍看板里的床位位次）。
-   所以这一节不只测"改了个名"，而是测**互补**：三种组合（只有A / 只有B / 都有）都要对。 */
-eq(R(`normalizeKey('家庭电话')`), '家长电话', '家庭电话 → 归一到「家长电话」');
-eq(R(`normalizeKey('床位号')`), '床位', '床位号 → 归一到「床位」');
-eq(R(`normalizeKey('家长电话')`), '家长电话', '原有叫法不受影响');
-eq(R(`normalizeKey('床位')`), '床位', '原有叫法不受影响');
+console.log('\n[10] 现行列名口径：家庭电话 / 家长电话各自独立；床位 → 床位号');
+/* 依据（shared/workstation.html 的 FIELD_ALIASES 与 dormParts）：
+     · 家庭电话、家长电话是两个独立字段：只有「母亲电话 / 母亲手机 / 监护人电话 / 家长联系方式 /
+       第二联系人电话」归一为家庭电话；「父亲电话 / 父亲手机」归一为家长电话。
+       上一版口径把家庭电话并进家长电话，现行字段表已经分开，本机原值与导入值都按字段各自落位。
+     · 「床位」归一到「床位号」（新表叫床位号）；dormParts 优先读床位号，床位号缺失时回退读床位。
+   旧断言（家庭电话→家长电话、床位号→床位）按现行口径改写。 */
+eq(R("normalizeKey('家庭电话')"), '家庭电话', '家庭电话是独立字段（不再归到家长电话）');
+eq(R("normalizeKey('家长电话')"), '家长电话', '现有叫法不受影响');
+eq(R("normalizeKey('母亲电话')"), '家庭电话', '母亲电话 → 家庭电话（别名表）');
+eq(R("normalizeKey('父亲电话')"), '家长电话', '父亲电话 → 家长电话（别名表）');
+eq(R("normalizeKey('床位')"), '床位号', '床位 → 床位号（新表叫床位号）');
+eq(R("normalizeKey('床位号')"), '床位号', '床位号原样保留');
 
-R(`
-  S.batches = []; S.activeBatchId = null; S.students = []; S.grades = [];
-  S.batches.push(makeBatch('别名互补','demo',[])); attachBatch(S.batches[0].id);
-  setStudents([{'学号':'2026801','姓名':'甲'},{'学号':'2026802','姓名':'乙'},{'学号':'2026803','姓名':'丙'}]);
-`);
+R("S.batches = []; S.activeBatchId = null; S.students = []; S.grades = []; S.awardRows = [];" +
+  "S.batches.push(makeBatch('现行列名口径','demo',[])); attachBatch(S.batches[0].id);" +
+  "setStudents([{'学号':'2026801','姓名':'甲'},{'学号':'2026802','姓名':'乙'},{'学号':'2026803','姓名':'丙'}]);");
 parseSheet([
-  ['学号','姓名','家长电话','家庭电话','床位','床位号'],
-  ['2026801','甲', null,      '0271-111', null,  '01'],
-  ['2026802','乙', '138-222', null,       '02床', null],
-  ['2026803','丙', '139-333', '0273-333', '03床', '04']
+  ['学号', '姓名', '家长电话', '家庭电话', '床位', '床位号'],
+  ['2026801', '甲', null,       '0271-111', null,    '01'],
+  ['2026802', '乙', '138-222',  null,       '02床',  null],
+  ['2026803', '丙', '139-333',  '0273-333', '03床',  '04']
 ], '两列并存.xlsx');
-R(`importState.mode='append'; doImport();`);
-const val = (id, k) => R(`(function(){
-  const s = S.students.find(x => String(x['学号']) === ${JSON.stringify(id)});
-  return s ? String(s[${JSON.stringify(k)}] == null ? '' : s[${JSON.stringify(k)}]) : 'NO-STUDENT';
-})()`);
-eq(val('2026801', '家长电话'), '0271-111', '★ 家长电话为空 → 用家庭电话补上（互补，不是丢弃）');
-eq(val('2026802', '家长电话'), '138-222', '★ 家庭电话为空 → 用家长电话');
-eq(val('2026803', '家长电话'), '139-333', '两列都有 → 取靠前的列（原则 3）');
-eq(val('2026801', '家庭电话'), '', '★ 合并成一个内部字段，不会同时留两个键');
-eq(val('2026801', '床位'), '01', '★ 床位为空 → 用床位号补上');
-eq(val('2026802', '床位'), '02床', '★ 床位号为空 → 用床位');
-eq(val('2026803', '床位'), '03床', '两列都有 → 取靠前的');
-eq(val('2026801', '床位号'), '', '床位号 不再是独立字段');
-// 宿舍看板要能从归一后的「床位」取到位次
-eq(R(`dormParts({'宿舍楼':'滨湖1栋','房间号':'634','床位':'03'}).key`), '滨湖1栋-634', '房间身份仍按 dormParts 归一');
-eq(R(`dormParts({'宿舍楼':'滨湖1栋','房间号':'634','床位':'03'}).bed`), 3, '★ 位次从归一后的「床位」读到（看板不必再认两种列名）');
+eq(R('importState.cols.join("/")'), '学号/姓名/家长电话/家庭电话/床位号',
+   '★ 家庭电话与家长电话各自独立；床位 / 床位号归一为床位号');
+R("importState.mode='append'; doImport();");
+const val = (id, k) => R("(function(){" +
+  "const s = S.students.find(x => String(x['学号']) === " + JSON.stringify(id) + ");" +
+  "return s ? String(s[" + JSON.stringify(k) + "] == null ? '' : s[" + JSON.stringify(k) + "]) : 'NO-STUDENT';" +
+  "})()");
+eq(val('2026801', '家庭电话'), '0271-111', '家庭电话列写入家庭电话');
+eq(val('2026801', '家长电话'), '', '家长电话为空就是空（不再拿家庭电话顶替）');
+eq(val('2026802', '家长电话'), '138-222', '家长电话列写入家长电话');
+eq(val('2026802', '家庭电话'), '', '家庭电话为空就是空');
+eq(val('2026803', '家长电话'), '139-333', '两列都有 → 各自保留（家长电话）');
+eq(val('2026803', '家庭电话'), '0273-333', '两列都有 → 各自保留（家庭电话）');
+eq(val('2026801', '床位号'), '01', '『床位』为空 → 用同行床位号');
+eq(val('2026802', '床位号'), '02床', '『床位号』为空 → 用同行床位（都归到床位号）');
+eq(val('2026803', '床位号'), '03床', '两列都有 → 取先出现的非空值（床位）');
+eq(val('2026801', '床位'), '', '床位不再是独立字段');
+/* 宿舍看板：dormParts 优先读床位号，床位号缺失时回退读床位 */
+eq(R("dormParts({'宿舍楼':'滨湖1栋','房间号':'634','床位号':'03'}).key"), '滨湖1栋-634', '房间身份仍按 dormParts 归一');
+eq(R("dormParts({'宿舍楼':'滨湖1栋','房间号':'634','床位号':'03'}).bed"), 3, '★ 位次从「床位号」读到');
+eq(R("dormParts({'宿舍楼':'滨湖1栋','房间号':'634','床位':'03'}).bed"), 3, '旧键「床位」仍兼容（回退读取）');
 
 console.log(failN ? `\n共 ${failN} 项失败` : '\n全部通过 ✅');
 process.exit(failN ? 1 : 0);

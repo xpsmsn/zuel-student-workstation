@@ -53,18 +53,29 @@ SAMPLE_N = 6
 # ⚠️ 这两份清单**必须与原型里的 EMPTY_SENTINEL_WORDS / EMPTY_SENTINEL_SYMBOLS 一致**：
 #    工具报"这列有 N 个哨兵"，而程序做的是另一套判定的话，两边就对不上。
 #    selftest 里的 check_sentinel_parity() 会从原型读那两个常量来核对（防漂移）。
-SENTINEL_WORDS = ["无", "暂无", "未定", "待定", "n/a", "na", "null", "none"]
-SENTINEL_SYMBOLS = "-—–－~～/\\|"
+# 空值哨兵：语义是"空"，但导出表里写成了一个占位符。真实数据实证：住宿地址里出现过 "-"。
+# ⚠️ 这两份清单**必须与原型里的 EMPTY_SENTINEL_WORDS / EMPTY_SENTINEL_SYMBOLS 一致**：
+#    工具报"这列有 N 个哨兵"，而程序做的是另一套判定的话，两边就对不上。
+#    selftest 里的 check_sentinel_parity() 会从原型读那两个常量来核对（防漂移）。
+# 2026-12-20（v2.8.4 第 4 轮）：与原型同步为「整格严格等值」口径 ——
+#   只把 trim 后完全等于清单项的单元格当空；不再做"全由符号组成"的包含式匹配，
+#   也不再收 未定/待定/none（这些值业务含义待拍板，保留原值更安全）。
+SENTINEL_WORDS = ["无", "暂无", "空", "n/a", "na", "null", "--"]
+SENTINEL_SYMBOLS = "-—/"
 
 
 def is_sentinel(v):
-    """这个值是不是「空值哨兵」（看着有值、其实是占位符）？"""
+    """这个值是不是「空值哨兵」（看着有值、其实是占位符）？
+
+    与原型 sentinelToEmpty 同口径：整格 trim 后完全等值才算，单字符符号才认，
+    绝不做包含式匹配（「无违纪记录」「暂无既往病史」等真实内容必须原样保留）。
+    """
     s = norm(v)
     if not s:
         return False
     if s.lower() in SENTINEL_WORDS:
         return True
-    return all(ch in SENTINEL_SYMBOLS for ch in s)
+    return len(s) == 1 and s in SENTINEL_SYMBOLS
 
 
 def check_sentinel_parity():
@@ -106,17 +117,35 @@ def parse_field_aliases(src):
 
 
 def parse_known_fields(src):
+
     """从原型里抽出已知字段清单：FIELD_GROUPS 里所有 keys + KNOWN_FIELDS 的补充项。"""
+
     known = set()
+
     g = re.search(r"const\s+FIELD_GROUPS\s*=\s*\[(.*?)\n\];", src, re.S)
+
     if g:
+
         for keys in re.findall(r"keys\s*:\s*\[([^\]]*)\]", g.group(1)):
+
             known.update(re.findall(r"'([^']+)'", keys))
+
     k = re.search(r"const\s+KNOWN_FIELDS\s*=\s*new\s+Set\((.*?)\);", src, re.S)
+
     if k:
+
         for lst in re.findall(r"\.concat\(\s*\[([^\]]*)\]\s*\)", k.group(1)):
+
             known.update(re.findall(r"'([^']+)'", lst))
+
+    # 学号是合并主键：程序确认页把它单独标「主键」（在 KNOWN_FIELDS 判定之前），永远已识别；
+
+    # FIELD_GROUPS 只列可展示的档案字段、不含主键，所以这里补进去（原自检「常见字段在已知清单里」一直红）。
+
+    known.add("学号")
+
     return known
+
 
 
 def load_knowledge():
@@ -187,8 +216,9 @@ def cmd_sheets(wb, aliases):
         print(f"  · {name}：max_row={ws.max_row} max_col={ws.max_column}"
               f"  表头在第 {hidx + 1} 行（{ncol} 列有名）  数据 {len(data)} 行")
     if len(wb.sheetnames) > 1:
-        print("\n⚠️ 程序目前**只读第一张工作表**（wb.SheetNames[0]），其余会被静默忽略 ——")
-        print("   见 docs/真实模板适配与查看体验-方案.md 第 1.2 节（已定：多表时让用户选）。")
+        print("\nℹ️ 程序现在会读取全部工作表：纯档案列最多的当档案表，同类型（同为普通学生名单 / 同为入党积极分子名册）的档案表自动合并；")
+        print("   评选表进评选数据区、含成绩列的表进成绩层；空表 / 缺学号 / 异类型档案表不自动合并，但会在确认页与完成页")
+        print("   逐张列出「表名 + 行数 + 原因」（绝不静默丢表）。见 shared/workstation.html 的 processImportWorkbook。")
 
 
 def cmd_rows(wb, n):
@@ -447,8 +477,10 @@ def selftest():
     check(h4 == 1, "别名参与判定：「学号/职工号」被认成学号")
 
     for v, want in (("-", True), ("--", True), ("—", True), ("/", True), ("无", True),
-                    ("暂无", True), ("N/A", True), ("", False), ("滨湖1栋634-03", False),
-                    ("A-1", False), ("-3", False), ("否", False), ("0", False)):
+                    ("暂无", True), ("空", True), ("N/A", True), ("NA", True), ("null", True),
+                    ("", False), ("滨湖1栋634-03", False), ("A-1", False), ("-3", False),
+                    ("否", False), ("0", False), ("-/", False), ("——", False),
+                    ("无违纪记录", False), ("暂无既往病史", False), ("家庭无其他成员", False)):
         check(is_sentinel(v) == want, f"哨兵判定 {v!r} → {want}")
     check(is_sentinel("否") is False, "「否」是有效取值，绝不能被当空（是否在校=否 要能被筛出来）")
 

@@ -6641,7 +6641,26 @@ function normalizeKey(h){
 const KNOWN_FIELDS = new Set([].concat(...FIELD_GROUPS.map(g=>g.keys))
   .concat(['电话','照片','转专业报名','转专业意向','国际班报名']));
 
-/* 把一行原始数据归一化：列名归一 + 同行同名冲突时优先取非空值 */
+/* ── 空值哨兵（导入归一化）──
+   学工系统/迎新系统导出的表常用占位符表示「不住校 / 没有 / 未知」。
+   判定必须**整格严格等值**：只把单元格 trim 后完全等于清单中的某一项当空，
+   绝不做包含式匹配 —— 「无违纪记录」「暂无既往病史」「家庭无其他成员」等真实内容必须原样保留。
+   · words 大小写不敏感（n/a、na、null 的大小写都认）；
+   · symbols 只认单字符 '-'、'—'、'/'；'--' 作为整格占位符放在 words 里；
+   · 刻意不收 '否' / '0' / 'A-1' / '-3' 等：它们可能是真实取值（是否在校=否、房号等）。 */
+const EMPTY_SENTINEL_WORDS = ['无', '暂无', '空', 'n/a', 'na', 'null', '--'];
+const EMPTY_SENTINEL_SYMBOLS = '-—/';
+function sentinelToEmpty(v){
+  if(v == null) return null;
+  if(typeof v !== 'string') return v;           // 0 / false 等非字符串值原样保留
+  const s = v.trim();
+  if(!s) return null;
+  if(EMPTY_SENTINEL_WORDS.indexOf(s.toLowerCase()) >= 0) return null;
+  if(s.length === 1 && EMPTY_SENTINEL_SYMBOLS.indexOf(s) >= 0) return null;
+  return v;                                      // 非哨兵：返回原值（不改首尾空白行为）
+}
+
+/* 把一行原始数据归一化：列名归一 + 哨兵清洗 + 同行同名冲突时优先取非空值 */
 /* 长数字列的 E 记法还原（v2.1.2）
    Excel 把学号 202425400001 存成「数值」时，读出来是 2.02425E+11 ——
    学号是唯一主键，变成科学计数法就**对不上任何人**，一批人会凭空变成新学生。
@@ -6666,7 +6685,7 @@ function normalizeRow(raw){
   const out = {};
   Object.entries(raw).forEach(([k,v])=>{
     const nk = normalizeKey(k);
-    let nv = (v == null || v === '') ? null : v;
+    let nv = sentinelToEmpty(v);
     if(nk !== '' && LONG_NUM_KEYS.indexOf(nk) >= 0) nv = unscientificNum(nv);
     if(nk === '') return;
     if(!(nk in out)){ out[nk] = nv; return; }
@@ -10943,6 +10962,52 @@ function toggleImportCol(k, on){
 }
 /* 勾选结果的实时小结：这次进几个字段、排除了哪些。
    名册导入若把「政治面貌」排除掉，自动同步就不会发生 —— 必须当场提醒，不能等导入完才发现。 */
+/* 多工作表提示卡：确认页与完成页共用同一份工作表清单。
+   只有多张表、存在合并或存在未导入表时才显示；单表保持原界面不变。
+   每张表都写明「多少行 → 已导入 / 未导入 + 原因」，绝不静默丢表。 */
+function importSheetsCard(where){
+  const m = importState;
+  const list = (m && m.sheets) || [];
+  if(!list.length) return '';
+  const merged = (m && m.mergedSheets) || [];
+  const un = list.filter(function(s){ return !s.imported; });
+  if(list.length <= 1 && merged.length <= 1 && !un.length) return '';
+  const mergedNames = merged.map(function(n){ return esc(n); }).join('、');
+  const mergedDetail = list.filter(function(s){ return merged.indexOf(s.name) >= 0; })
+    .map(function(s){ return esc(s.name) + ' ' + s.rows + ' 行'; }).join(' + ');
+  let html = '<div class="hint" style="margin-top:10px' + (merged.length > 1 ? ';border-color:var(--brand);background:var(--brand-soft)' : '') + '">';
+  html += '<b' + (merged.length > 1 ? ' style="color:var(--brand)"' : '') + '>本次读取到 ' + list.length + ' 张工作表</b>';
+  if(merged.length > 1){
+    html += '<br><b style="color:var(--brand)">已合并 ' + merged.length + ' 张同类型表（' + mergedNames + '）</b>'
+         +  '<br>· ' + mergedDetail + '，共 ' + (m.rows || []).length + ' 行 → 列名归一后按学号逐列合并（空值不覆盖、备注不覆盖）';
+  }
+  html += '<ul style="margin:6px 0 4px 18px;padding:0;font-size:var(--fs-xs)">';
+  list.forEach(function(s){
+    let tail;
+    if(!s.imported){
+      tail = '<b style="color:var(--danger)">未导入</b>（' + esc(s.reason || '未说明原因') + '）';
+    }else if(s.role === 'profile'){
+      tail = merged.length > 1 ? '档案表 · 已合并导入' : '档案表 · 已导入';
+    }else if(s.role === 'grade'){
+      tail = '成绩表 · 已导入成绩层';
+    }else if(s.role === 'award'){
+      tail = '评选表 · 已导入评选区';
+    }else{
+      tail = '已导入';
+    }
+    html += '<li>' + esc(s.name) + '：' + (s.rows || 0) + ' 行 → ' + tail + '</li>';
+  });
+  html += '</ul>';
+  if(un.length){
+    html += '<b style="color:var(--danger)">⚠ 有 ' + un.length + ' 张工作表未导入：'
+         + un.map(function(s){ return esc(s.name) + '（' + esc(s.reason || '未说明原因') + '）'; }).join('；')
+         + '</b><br><span style="color:var(--text-3)">未导入的工作表<b>没有写入任何数据</b>；若需要导入，请单独核对后处理。</span>';
+  }else if(where === 'result' && list.length > 1){
+    html += '<span style="color:var(--text-3)">以上为本次实际读取并处理的工作表，数据与行数可逐项核对。</span>';
+  }
+  return html + '</div>';
+}
+
 function importFieldSummary(){
   const m = importState;
   const all = m.cols || [];
@@ -10986,8 +11051,10 @@ function modeHint(mode){
    拿不到才退回按「表头行 + 2」估算。 */
 function excelRowNo(idx){
   const m = importState && importState.rowNos;
-  if(m && m[idx] != null) return m[idx];
-  return idx + ((importState && importState.headerIdx) || 0) + 2;
+  const n = (m && m[idx] != null) ? m[idx] : idx + ((importState && importState.headerIdx) || 0) + 2;
+  /* 多工作表合并导入时带上表名，避免不同表的行号混淆 */
+  const sn = importState && importState.rowSheets && importState.rowSheets[idx];
+  return sn ? `${sn} 第 ${n} 行` : n;
 }
 
 /** 把「按列号索引的原始行数组」对象化成「表头名 → 值」，再做别名归一。
@@ -11005,14 +11072,16 @@ function sheetToRecords(rawHeader, rawRows){
   });
 }
 
-function buildImportState(rawHeader, rawRows, fileName, headerIdx, rowNos){
+function buildImportState(rawHeader, rawRows, fileName, headerIdx, rowNos, opts){
   const cols = [];                        // 归一后的列（去重）
-  const headerMap = rawHeader.map(h=>{
-    const raw = String(h == null ? '' : h).trim();
-    const norm = normalizeKey(raw);
-    if(norm && cols.indexOf(norm) === -1) cols.push(norm);
-    return { raw, norm, renamed: !!raw && raw !== norm };
-  });
+  const headerMap = (opts && opts.headerMap)
+    ? opts.headerMap.slice()
+    : rawHeader.map(h=>{
+        const raw = String(h == null ? '' : h).trim();
+        const norm = normalizeKey(raw);
+        return { raw, norm, renamed: !!raw && raw !== norm };
+      });
+  headerMap.forEach(h=>{ if(h.norm && cols.indexOf(h.norm) === -1) cols.push(h.norm); });
 
   const rows = rawRows.map(r=>{
     const o = {};
@@ -11026,6 +11095,11 @@ function buildImportState(rawHeader, rawRows, fileName, headerIdx, rowNos){
   importState.fileName = fileName;
   importState.headerIdx = headerIdx || 0; // v1.9.2：表头在第几行（0-based），用于还原 Excel 行号
   importState.rowNos = rowNos || null;    // v1.9.2：每行对应的 Excel 真实行号（中途剔过行也准）
+  /* 多工作表（同类型表自动合并）附加信息：工作表清单 / 合并了哪些表 / 每行来源表 / 归一明细 */
+  importState.sheets = (opts && opts.sheets) ? opts.sheets : [];
+  importState.mergedSheets = (opts && opts.mergedSheets) ? opts.mergedSheets : [];
+  importState.rowSheets = (opts && opts.rowSheets) ? opts.rowSheets : null;
+  importState.renamedPairs = (opts && opts.renamedPairs) ? opts.renamedPairs : null;
   importState.kind = detectSheetKind(cols); // v1.9.2：'roster' = 入党积极分子名册
   importState.header = headerMap;        // [{raw, norm, renamed}]
   importState.cols = cols;               // 本次表真实出现的列（归一后）→ 合并时只动这些列
@@ -11041,6 +11115,7 @@ function openImport(hint){
   importState = {
     step:1, fileName:'', header:[], cols:[], emptyCols:[], rows:[],
     mode:'append', headerIdx:0, rowNos:null, kind:'student',
+    sheets:[], mergedSheets:[], rowSheets:null, renamedPairs:null,
     skipCols:new Set(),     // v1.9.6：确认页里取消勾选、不参与导入的字段（归一列名）
     hint: typeof hint === 'string' ? hint : ''   // 各入口（成绩/评选/引导）传入的说明，在向导步骤 1/2 顶部展示
   };
@@ -11218,6 +11293,7 @@ function renderImport(){
         </div>
         <span class="ok-badge">✓ 解析成功</span>
       </div>
+      ${importSheetsCard('confirm')}
       <div class="hint">表头识别结果如下。<b>不同系统导出的列名会自动归一</b>（如「住宿地址」→「宿舍」），未见过的新字段原样保留，学号为必备主键。
         <b>不想导入的列，把右边"导入"的勾去掉即可</b>（只是这一列不进来，已在本机的数据不受影响）。</div>
       <div style="max-height:250px;overflow:auto;border:1px solid var(--line-2);border-radius:6px">
@@ -11250,7 +11326,9 @@ function renderImport(){
   }
   else{
     const res = m.result || { added: m.rows.length, updated: 0, skipped:0, badRows:[], missing:[] };
-    const renamed = (m.header||[]).filter(h=>h.renamed).map(h=>`${h.raw} → ${h.norm}`);
+    const renamed = (m.renamedPairs && m.renamedPairs.length)
+      ? m.renamedPairs
+      : (m.header||[]).filter(h=>h.renamed).map(h=>`${h.raw} → ${h.norm}`);
     const newCols = (m.header||[]).filter(h=>h.norm && !h.renamed && !KNOWN_FIELDS.has(h.norm)).map(h=>h.raw);
     body = `
       <div class="steps">
@@ -11270,6 +11348,7 @@ function renderImport(){
               : `本次新增 ${res.added} 人，更新 ${res.updated} 人`}</div>
       </div>
 
+      ${importSheetsCard('result')}
       <div class="result-row" style="margin-bottom:14px">
         <div class="result-box"><div class="v" style="color:var(--brand)">${res.added||0}</div><div class="l">新增学生</div></div>
         <div class="result-box"><div class="v" style="color:var(--ok)">${res.updated||0}</div><div class="l">更新学生</div></div>
@@ -11412,7 +11491,11 @@ function csvDupWarn(rows, which){
   if(!dups.length) return '';
   const rowsN = rows.length;
   const head = dups.slice(0, 6).map(d => {
-    const lines = d.idxs.map((idx, k) => `${excelRowNo(idx)} 行${d.names[k]?`（${esc(d.names[k])}）`:''}`).join('、');
+    const lines = d.idxs.map((idx, k) => {
+      const rn = excelRowNo(idx);
+      const rowTxt = typeof rn === 'number' ? rn + ' 行' : rn;
+      return rowTxt + (d.names[k]?`（${esc(d.names[k])}）`:'');
+    }).join('、');
     return `<li>学号 <b>${esc(d.id)}</b> 出现 ${d.idxs.length} 次：${lines}</li>`;
   }).join('');
   const more = dups.length > 6 ? `<li style="color:var(--text-3)">…还有 ${dups.length - 6} 个学号重复</li>` : '';
@@ -11585,6 +11668,194 @@ function buildRawRows(arr, headerIdx, rawHeader){
   return { rows, rowNos };
 }
 
+/* ---------- 多工作表解析（v2.8.4 第 4 轮）----------
+   把「读工作簿 → 每张表的表头 / 数据行」单独抽出来，测试可脱离真实文件直接调用。
+   空表也留在清单里：后面要在确认页 / 完成页明确告诉用户「哪张表没导、多少行、为什么」。 */
+function parseImportWorkbook(wb){
+  return (wb.SheetNames || []).map(function(name, idx){
+    const ws = wb.Sheets ? wb.Sheets[name] : null;
+    const arr = ws ? XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:false}) : [];
+    const rowsArr = arr || [];
+    const headerIdx = locateHeaderRow(rowsArr);        // v1.9.2：表头不一定在第 1 行
+    const rawHeader = (rowsArr[headerIdx] || []).map(function(h){ return h == null ? '' : String(h); });
+    const parsed = buildRawRows(rowsArr, headerIdx, rawHeader);
+    return { name: name, order: idx, hasCells: rowsArr.length > 0, header: rawHeader,
+             rows: parsed.rows, rowNos: parsed.rowNos, headerIdx: headerIdx };
+  });
+}
+
+function sheetKindText(kind){
+  return kind === 'roster' ? '入党积极分子名册' : '普通学生名单';
+}
+
+/* ---------- 工作簿分派（v2.8.4 第 4 轮：同类型多表自动合并 + 未导入表明示）----------
+   判据沿 v2.5.2（三类互斥，单表 / 成绩表 / 评选表的既有分派不变）：
+     · 档案表 —— 纯档案列最多（并列时成绩列少的优先）
+     · 评选表 —— 评选列 ≥2 且 ≥ 纯档案列 → 落评选数据区
+     · 其余含成绩列的表 → 落成绩层
+     · 不含成绩列、与档案表同类型（同为普通学生名单 / 同为入党积极分子名册）的表
+       → 自动并入档案表：列名归一后取并集，按学号逐列合并（空值不覆盖、备注不覆盖交给 doImport 铁律）
+     · 其余（空表 / 缺学号 / 异类型档案表）→ 不导入，但写进 importState.sheets 清单，
+       在确认页与完成页列出「表名 + 行数 + 原因」，绝不静默丢表
+   拆成独立函数是为了让回归测试能直接喂 workbook 走真实分派逻辑。 */
+function processImportWorkbook(wb, fileName){
+  pendingExtraGrade = null;
+  importState.fileName = fileName;
+  const parsed = parseImportWorkbook(wb);
+  if(!parsed.some(function(s){ return s.hasCells; })){
+    toast('这张表是空的，没有任何一行数据');
+    return null;
+  }
+
+  /* 每张工作表都在 meta 里留一条记录（含未导入的），后续按原表顺序输出 */
+  const metaByOrder = new Map();
+  const setMeta = function(sh, role, imported, reason){
+    metaByOrder.set(sh.order, { order: sh.order, name: sh.name, rows: (sh.rows || []).length,
+                                role: role, imported: !!imported, reason: reason || '' });
+  };
+  const scored = [];
+  parsed.forEach(function(sh){
+    if(!sh.hasCells || !(sh.rows || []).length){
+      setMeta(sh, 'none', false, '没有可导入的数据行');
+      return;
+    }
+    const g = splitGradeCols(sh.header);
+    const awardCount = sh.header.filter(function(h){ return isAwardCol(h); }).length;
+    const scoreCount = g.grade.length;
+    const archiveCount = Math.max(0, sh.header.length - scoreCount - awardCount);
+    const cols = [];
+    sh.header.forEach(function(h){ const n = normalizeKey(h); if(n && cols.indexOf(n) === -1) cols.push(n); });
+    if(cols.indexOf('学号') === -1){
+      setMeta(sh, 'none', false, '缺少「学号」列，无法按学号导入/合并');
+      return;
+    }
+    scored.push({ sh: sh, g: g, awardCount: awardCount, profileCount: g.profile.length,
+                  scoreCount: scoreCount, archiveCount: archiveCount,
+                  kind: detectSheetKind(cols), cols: cols });
+  });
+
+  /* 一张都认不出来（多半不是系统导出的表）→ 退回原行为：按第 1 张有内容的表当档案表 */
+  if(!scored.length){
+    const first = parsed.filter(function(s){ return s.hasCells; })[0] || parsed[0];
+    setMeta(first, 'profile', true, '');
+    const meta = [...metaByOrder.values()].sort(function(a, b){ return a.order - b.order; });
+    buildImportState(first.header, first.rows, fileName, first.headerIdx, first.rowNos,
+                     { sheets: meta, mergedSheets: [first.name], rowSheets: null, renamedPairs: null });
+    return importState;
+  }
+
+  const ranked = scored.slice().sort(function(a, b){
+    return (b.archiveCount - a.archiveCount) || (a.scoreCount - b.scoreCount);
+  });
+  const profileSheet = ranked[0];
+  const rest = ranked.slice(1);
+  const profileList = [profileSheet];
+  const awardSheets = [];
+  const gradeSheets = [];
+  const unimported = [];
+  rest.forEach(function(x){
+    if(x.awardCount >= 2 && x.awardCount >= x.archiveCount){ awardSheets.push(x); return; }
+    if(x.scoreCount === 0){
+      if(x.kind === profileSheet.kind){ profileList.push(x); }
+      else{
+        unimported.push({ x: x, reason: '工作表类型不同（' + sheetKindText(x.kind) + ' / '
+          + sheetKindText(profileSheet.kind) + '），未自动合并' });
+      }
+      return;
+    }
+    gradeSheets.push(x);
+  });
+  profileList.sort(function(a, b){ return a.sh.order - b.sh.order; });
+  awardSheets.sort(function(a, b){ return a.sh.order - b.sh.order; });
+  gradeSheets.sort(function(a, b){ return a.sh.order - b.sh.order; });
+
+  /* 评选表先落评选数据区（独立于名册，v2.1.3 起就是这个口径） */
+  let awardAdded = 0, awardUpdated = 0;
+  awardSheets.forEach(function(x){
+    const recs = sheetToRecords(x.sh.header, x.sh.rows);
+    const st = applyAwardRows(recs);
+    awardAdded += st.added; awardUpdated += st.updated;
+    setMeta(x.sh, 'award', true, '');
+  });
+  if(awardAdded + awardUpdated > 0) markDataChanged();
+
+  /* 成绩表先落成绩层（按学号 upsert，不进学生档案） */
+  let gradeAdded = 0, gradeUpdated = 0;
+  gradeSheets.forEach(function(x){
+    /* 必须先对象化：buildRawRows 给的是按列号索引的数组，r['学号'] 会全 undefined */
+    const recs = sheetToRecords(x.sh.header, x.sh.rows);
+    const stat = applyGradeRows(recs, x.g);
+    gradeAdded += stat.added; gradeUpdated += stat.updated;
+    setMeta(x.sh, 'grade', true, '');
+  });
+  if(gradeAdded + gradeUpdated > 0){
+    invalidateGradeMap();
+    markDataChanged();
+  }
+
+  profileList.forEach(function(x){ setMeta(x.sh, 'profile', true, ''); });
+  unimported.forEach(function(u){ setMeta(u.x.sh, 'none', false, u.reason); });
+  const meta = [...metaByOrder.values()].sort(function(a, b){ return a.order - b.order; });
+  const mergedNames = profileList.map(function(x){ return x.sh.name; });
+
+  if(profileList.length === 1){
+    /* 单张档案表：完全沿用原有 buildImportState 路径（字段表与旧行为逐项一致），只附加工作表清单 */
+    const sh = profileList[0].sh;
+    buildImportState(sh.header, sh.rows, fileName, sh.headerIdx, sh.rowNos,
+                     { sheets: meta, mergedSheets: mergedNames, rowSheets: null, renamedPairs: null });
+  }else{
+    /* 同类型多表：列名归一后取并集，逐表转成归一记录再按并集列对齐；
+       同一学号的多行交给 doImport / doImportMerge 的合并铁律（空值不覆盖、备注不覆盖）。 */
+    const unionCols = [];
+    const headerMap = [];
+    const seenNorm = {};
+    const renamedPairs = [];
+    const seenRename = {};
+    profileList.forEach(function(x){
+      x.sh.header.forEach(function(h){
+        const raw = String(h == null ? '' : h).trim();
+        if(!raw) return;
+        const norm = normalizeKey(raw);
+        if(!norm) return;
+        if(!seenNorm[norm]){
+          seenNorm[norm] = true;
+          unionCols.push(norm);
+          headerMap.push({ raw: raw, norm: norm, renamed: raw !== norm });
+        }
+        if(raw !== norm){
+          const pair = raw + ' → ' + norm;
+          if(!seenRename[pair]){ seenRename[pair] = true; renamedPairs.push(pair); }
+        }
+      });
+    });
+    const mergedRows = [], mergedRowNos = [], rowSheets = [];
+    profileList.forEach(function(x){
+      const recs = sheetToRecords(x.sh.header, x.sh.rows);
+      recs.forEach(function(rec, i){
+        mergedRows.push(unionCols.map(function(c){
+          const v = rec[c];
+          return (v == null) ? '' : v;
+        }));
+        mergedRowNos.push(x.sh.rowNos[i]);
+        rowSheets.push(x.sh.name);
+      });
+    });
+    buildImportState(unionCols, mergedRows, fileName, profileList[0].sh.headerIdx, mergedRowNos, {
+      headerMap: headerMap,
+      rowSheets: rowSheets,
+      renamedPairs: renamedPairs,
+      sheets: meta,
+      mergedSheets: mergedNames
+    });
+  }
+
+  if(gradeAdded + gradeUpdated > 0 || awardAdded + awardUpdated > 0){
+    pendingExtraGrade = { added: gradeAdded, updated: gradeUpdated,
+                          awardAdded: awardAdded, awardUpdated: awardUpdated };
+  }
+  return importState;
+}
+
 function handleFile(e){
   const f = e.target.files[0];
   if(!f) return;
@@ -11594,120 +11865,15 @@ function handleFile(e){
   importState.fileName = f.name;
 
   const reader = new FileReader();
-  reader.onload = ev => {
+  reader.onload = function(ev){
     try{
       if(typeof XLSX === 'undefined'){
         throw new Error('内置的表格解析库没加载起来');
       }
-      pendingExtraGrade = null;
       const wb = XLSX.read(new Uint8Array(ev.target.result), {type:'array', cellDates:true});
-      /* v2.5.0：原来只读第 1 张工作表，于是「导出 → 导回」时，
-         导出端写在第 2 张的「成绩」表从没被看过（成绩表里就有「加权平均成绩」列）。
-         现在遍历所有工作表：命中成绩表的走成绩通道，其余走档案通道。 */
-      const sheets = (wb.SheetNames || []).map(function(name){
-        const ws = wb.Sheets[name];
-        const arr = XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:false});
-        if(!arr || !arr.length) return null;
-        const headerIdx = locateHeaderRow(arr);        // v1.9.2：表头不一定在第 1 行
-        const rawHeader = (arr[headerIdx] || []).map(h=>h==null?'':String(h));
-        const parsed = buildRawRows(arr, headerIdx, rawHeader);
-        return { name: name, header: rawHeader, rows: parsed.rows, rowNos: parsed.rowNos,
-                 headerIdx: headerIdx };
-      }).filter(Boolean);
-
-      if(!sheets.length){ toast('这张表是空的，没有任何一行数据'); return; }
-
-      /* 挑出「档案表」：**非成绩列最多**的那张（导出时的「学生信息」就是它）。
-         ⚠️ v2.5.0 一度写成「成绩列最少」—— 反了：导出的「成绩」表本来就只有
-            学号/姓名/班级 + 几个成绩列，成绩列更少，会被误选成档案表，
-            于是真正的学生信息表被当成成绩表，成绩没进成绩层、大量档案字段丢失。
-            （当时没暴露，是因为演示数据的学生档案里也带「加权平均成绩」列兜住了；
-              真实数据的学生档案没有成绩列，一旦导回就真丢。） */
-      const scored = sheets.map(function(sh){
-        const g = splitGradeCols(sh.header);
-        /* v2.5.1：还要看评选列。评选表（综合测评/申报表）里「知识水平评价、
-           科研创新B1…志愿顺序」都是评选列，档案列很少 —— 不单独判就会被
-           误当档案表，那些列被 isAwardCol 挡掉、白白丢一整片。 */
-        const awardCount = sh.header.filter(function(h){ return isAwardCol(h); }).length;
-        /* ⚠️ v2.5.2：archiveCount 才是「纯档案列数」= 总列 − 成绩列 − 评选列。
-           之前用 g.profile.length（它只分「成绩/非成绩」，把评选列也算进去了），
-           导致评选表 10 列 > 学生信息 7 列 → **评选表被误选成档案表**，
-           学生信息与成绩表反被当成成绩通道，评选列一个都没进 awardRows。 */
-        const scoreCount = g.grade.length;
-        const archiveCount = Math.max(0, sh.header.length - scoreCount - awardCount);
-        return { sh: sh, g: g, awardCount: awardCount,
-                 profileCount: g.profile.length, scoreCount: scoreCount,
-                 archiveCount: archiveCount,
-                 hasId: sh.header.some(function(h){ return normalizeKey(h) === '学号'; }) };
-      }).filter(x => x.hasId);
-
-      /* 角色判定（互斥，一张表只归一类）：
-           档案表  —— 档案列最多
-           评选表  —— 档案列不多、但评选列明显多（≥2 且 ≥ 档案列的一半）
-           其余含学号的表 —— 走成绩通道 */
-      /* v2.5.2 判据（三类互斥，按「纯档案列 / 成绩列 / 评选列」各自数量）：
-           档案表 —— archiveCount 最多
-           评选表 —— 评选列 ≥2 且 评选列 ≥ 纯档案列
-           其余   —— 走成绩通道 */
-      const ranked = scored.slice().sort(function(a, b){
-        return (b.archiveCount - a.archiveCount) || (a.scoreCount - b.scoreCount);
-      });
-      const profileSheet = ranked.length ? ranked[0] : null;
-      const rest = ranked.slice(1);
-      const awardSheets = rest.filter(function(x){
-        return x.awardCount >= 2 && x.awardCount >= x.archiveCount;
-      });
-      const gradeSheets = rest.filter(function(x){ return awardSheets.indexOf(x) < 0; });
-
-      if(!profileSheet && !gradeSheets.length && !awardSheets.length){
-        /* 一张都认不出来（多半不是系统导出的表）→ 退回原行为：按第 1 张表当档案表 */
-        const first = sheets[0];
-        buildImportState(first.header, first.rows, f.name, first.headerIdx, first.rowNos);
-        return;
-      }
-
-      /* 评选表先落评选数据区（独立于名册，v2.1.3 起就是这个口径） */
-      let awardAdded = 0, awardUpdated = 0;
-      awardSheets.forEach(function(x){
-        const recs = sheetToRecords(x.sh.header, x.sh.rows);
-        const st = applyAwardRows(recs);
-        awardAdded += st.added; awardUpdated += st.updated;
-      });
-      if(awardAdded + awardUpdated > 0) markDataChanged();
-
-      /* 成绩表先落成绩层（按学号 upsert，不进学生档案） */
-      let gradeAdded = 0, gradeUpdated = 0;
-      gradeSheets.forEach(function(x){
-        /* ⚠️ v2.5.0 第一版直接传 x.sh.rows —— 那是按列号索引的数组，
-           r['学号'] 全 undefined，80 行被 `if(!id) return` 丢光（症状：成绩没匹配上）。
-           必须先对象化。 */
-        const recs = sheetToRecords(x.sh.header, x.sh.rows);
-        const stat = applyGradeRows(recs, x.g);
-        gradeAdded += stat.added; gradeUpdated += stat.updated;
-      });
-      if(gradeAdded + gradeUpdated > 0){
-        invalidateGradeMap();
-        markDataChanged();
-      }
-
-      if(profileSheet){
-        buildImportState(profileSheet.sh.header, profileSheet.sh.rows, f.name,
-                         profileSheet.sh.headerIdx, profileSheet.sh.rowNos);
-      }else{
-        /* 只有成绩表、没有档案表：给一个只含学号的档案表框架，
-           这样「新建批次」等后续流程仍能跑（成绩按学号挂上去即可）。 */
-        const x = gradeSheets[0];
-        const recs = sheetToRecords(x.sh.header, x.sh.rows);   // v2.5.0：同样先对象化
-        const keep = x.sh.header.filter(function(h){ return normalizeKey(h) === '学号'; });
-        const rows = recs.map(function(r){
-          const o = {}; keep.forEach(function(h){ if(r[h] != null) o[h] = r[h]; }); return o;
-        });
-        buildImportState(keep, rows, f.name, x.sh.headerIdx, x.sh.rowNos);
-      }
-      if(gradeAdded + gradeUpdated > 0 || awardAdded + awardUpdated > 0){
-        pendingExtraGrade = { added: gradeAdded, updated: gradeUpdated,
-                              awardAdded: awardAdded, awardUpdated: awardUpdated };
-      }
+      /* v2.5.0：原来只读第 1 张工作表，于是「导出 → 导回」时，导出端写在第 2 张的「成绩」表
+         从没被看过；现在整个工作簿交给 processImportWorkbook 统一分派。 */
+      processImportWorkbook(wb, f.name);
     }catch(err){
       console.error('[ZUEL 辅导员工作台] 表格解析失败', err);
       openFileError(f.name, err);
@@ -11853,7 +12019,9 @@ function doImport(){
       batchName: b.name,
       kind: importState.kind,
       rosterSynced, rosterKept,
-      internalMerged                         // v1.9.7：CSV 内部被合并的重复行数
+      internalMerged,                        // v1.9.7：CSV 内部被合并的重复行数
+      sheets: importState.sheets || [],      // v2.8.4：工作表清单（含未导入表与原因）
+      mergedSheets: importState.mergedSheets || []
     };
     importState.step = 3;
     renderImport();
@@ -12017,7 +12185,9 @@ function doImportMerge(rows, cols, mode, remarkMap, backupName, clearedCount, pr
     total: rows.length, carried, unmatchedRemarks, clearedCount, backupName,
     kind: sheetKind, rosterSynced, rosterKept,   // v1.9.2：名册同步统计
     autoBatchName,                                 // v1.9.6：无批次时自动建的批次名
-    internalMerged                                  // v1.9.7：CSV 内部重复被合并的条数
+    internalMerged,                                 // v1.9.7：CSV 内部重复被合并的条数
+    sheets: (importState && importState.sheets) || [],
+    mergedSheets: (importState && importState.mergedSheets) || []
   };
   importState.step = 3;
   renderImport();

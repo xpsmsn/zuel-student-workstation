@@ -2,13 +2,77 @@
 
 - 工作目录：`D:\Develop\Counselorworkstation\.worktrees\feat-auto-20261220-3e012254`
 - 分支：`feat/auto-20261220-3e012254`（基线 commit `65dc76a`，与 `main` 同点）
-- 交付状态：本轮已完成两笔本地提交（第一笔 `9c25b98`；第二笔为本文件所在提交），**未 push、未建 PR、未合并回主目录**
-- 版本号：**`2.8.4`**（唯一来源 `apps/desktop/package.json`；第二轮由 `2.8.3` 按语义化 patch 递增）
-- 说明：本文件记录三轮工作——**第三轮（最新，紧随此标题）**、第二轮、第一轮；第一、二轮章节保留当时原文，其中未提交/待拍板事项已由第三轮收口。
+- 交付状态：前三轮两笔提交 `9c25b98`、`1b16d66` 已由主对话合并回 `main` 并推送至 `origin/main`；第四轮（最新）为本文件所在提交，随后同样合并推送
+- 版本号：**`2.8.4`**（唯一来源 `apps/desktop/package.json`；第二轮由 `2.8.3` 按语义化 patch 递增，此后按用户要求锁定 2.8.4，未再递增）
+- 说明：本文件记录四轮工作——**第四轮（最新，紧随此标题）**、第三轮、第二轮、第一轮；历史章节保留当时原文，其中未提交/待拍板事项已由后续轮次收口。
 
 ---
 
-## 第三轮（最新）：测试清理、导入向导评估与两笔本地提交
+## 第四轮（最新）：空值哨兵清洗、同类型多表不再静默漏导、import 测试转绿
+
+> 本轮原由任务会话执行，因 minimax 侧模型额度用尽在收尾阶段中断，改由主对话直接完成实现复核、验证、变更说明与提交。产品代码、测试脚本与打包产物均由任务会话在中断前完成，验证结果为主对话独立复跑所得。
+
+### 4.1 本轮改动
+
+**① 空值哨兵清洗（对应第三轮评估中的 `[8]` 真实缺口）**
+
+- `shared/workstation.html` 新增 `EMPTY_SENTINEL_WORDS = ['无','暂无','空','n/a','na','null','--']` 与单字符符号集 `-—/`，并新增 `sentinelToEmpty(v)`。
+- 判定规则：**整格去除首尾空白后完全等于占位符**才视为空值；符号集只在整格为单个符号（`-`、`—`、`/`）时命中。
+- **不做包含式匹配**，因此「无违纪记录」「暂无既往病史」「家庭无其他成员」这类真实内容不会被清洗；`test-import.js` 新增用例专门守住这一点。
+- 清洗结果按既有的「空值不覆盖已有内容」铁律处理，不会用空值覆盖已有真值。
+
+**② 同类型多表不再静默漏导（对应第三轮走查发现的 `[9]` 真实边界缺口）**
+
+- 新增工作簿分派逻辑：同一工作簿中**类型相同**的工作表按现行合并铁律自动合并，被合并的工作表名记入 `importState.mergedSheets`。
+- 类型不同、无法安全合并的工作表**不再无声丢弃**，而是连同未导入原因写入 `importState.sheets` 清单（原因文案形如「工作表类型不同（X / Y），未自动合并」）。
+- 确认页与结果页新增工作表卡片（`importSheetsCard`），能直接看出本次导入了哪些表、每张表多少行、哪些表没导以及为什么。
+
+**③ `test-import.js` 的 15 项旧断言按现行口径改写**
+
+- 依据第三轮的分类结论，这 15 项为旧断言（旧字段名口径与现行规范字段不一致），改为现行口径；**不为迁就旧断言回退产品行为**。
+- 脚本由「16 项失败 / exit 1」转为**全部通过 / exit 0**，并新增哨兵与多表两组用例。
+
+### 4.2 本轮验证（主对话在提交前独立复跑，仓库根执行）
+
+| 检查 | 结果 | 退出码 |
+|---|---|---|
+| `node scripts/sync/build-desktop.js` | 原型 2842.7 KB → 桌面 2913.1 KB，注入适配层与手机同步层 | 0 |
+| `node scripts/test/check-syntax.js shared/workstation.html` | 8 个 script 块全部语法通过 | 0 |
+| `node scripts/test/test-desktop.js apps/desktop/src/index.html` | 28/28 项通过 | 0 |
+| `node scripts/test/test-award-filter.js shared/workstation.html` | 全部通过 | 0 |
+| `node scripts/test/test-multisort.js shared/workstation.html` | 全部通过 | 0 |
+| `node scripts/test/test-delete-backup.js shared/workstation.html` | 全部断言通过 | 0 |
+| `node scripts/test/test-library.js shared/workstation.html` | 全部通过 | 0 |
+| `node scripts/test/test-v196.js shared/workstation.html` | 全部通过 | 0 |
+| `node scripts/test/test-week-calib.js shared/workstation.html` | 通过 38 / 失败 0 | 0 |
+| `node scripts/test/test-import.js shared/workstation.html` | **全部通过**（第三轮前为 16 项失败） | 0 |
+| `node .verify/verify-checkbox-scroll.mjs` | 26/26 通过（勾选不跳顶回归网） | 0 |
+
+无任何测试由通过转失败；上一轮的勾选修复与 5 项缺陷修复仍由 `test-v196.js`、勾选验证脚本与无头 Edge 用例守着。
+
+### 4.3 重新打包与替换提醒
+
+- 版本号按用户要求**仍为 2.8.4**，未递增。`release/` 下三件套于 2026-12-20 16:53 重新构建并替换：绿色版 9,756,672 字节、NSIS 安装程序 4,920,221 字节、单位部署 MSI 6,266,880 字节。
+- ⚠️ **版本号未变 ⇒ 新旧安装包同名但内容不同**。已把旧包发给同事的，需要重新下载替换，否则对方手上的仍是修复前的版本。
+- 产物**仍未签名**，Windows 首次运行可能触发 SmartScreen / 杀软提示；正式对外分发需代码签名证书。
+
+### 4.4 提交与合并
+
+- 本轮第三笔提交：`shared/workstation.html`、`scripts/test/test-import.js`、`scripts/test/read-xlsx.py`、本说明文件。提交信息：`fix(workstation): 清洗导入空值哨兵并合并同类型多表，import 测试转绿`。
+- 合并方式：主目录 `main` 由 `1b16d66` 快进合并到本提交，并推送至 `origin/main`（未强推、未重写历史）。
+
+### 4.5 回退方法
+
+```powershell
+# 撤掉本轮（回到第三轮结束状态 1b16d66）
+git reset --hard 1b16d66df7d579ebff050c0c333dc19b62d367ce
+node scripts/sync/build-desktop.js
+# 若已推送且要保留历史，改用：git revert <第三笔 hash>
+```
+
+---
+
+## 第三轮：测试清理、导入向导评估与两笔本地提交
 
 > 说明：下方第一、二轮章节保留当时原文；其中「未提交 / 待拍板」事项已在本轮收口——第一笔 `9c25b98` 已提交产品修复与 2.8.4 版本；本轮完成第二笔测试清理提交。
 
