@@ -311,14 +311,14 @@ const gBad = gCases.filter(c => gw(c[0]) !== c[1]);
 if(gBad.length === 0) pass('时段问候：05-10 早上好 / 11-12 中午好 / 13-17 下午好 / 18-22 晚上好 / 23-04 夜深了');
 else fail('greetWord 边界异常：' + JSON.stringify(gBad.map(c => [c[0], gw(c[0])])));
 // ② 称呼同步个人中心姓名
-R(`S.profile = { name:'吴章凡', dept:'', phone:'', avatar:'' };`);
-if(R('greetName()') === '吴章凡') pass('称呼取个人中心姓名'); else fail('greetName 未取姓名: ' + R('greetName()'));
+R(`S.profile = { name:'张老师', dept:'', phone:'', avatar:'' };`);
+if(R('greetName()') === '张老师') pass('称呼取个人中心姓名'); else fail('greetName 未取姓名: ' + R('greetName()'));
 R(`S.profile = { name:'', dept:'', phone:'', avatar:'' };`);
 if(R('greetName()') === '辅导员') pass('姓名留空时回落「辅导员」'); else fail('greetName 回落异常: ' + R('greetName()'));
 // ③ 总览页问候 = 时段 + 姓名
-R(`S.profile = { name:'吴章凡', dept:'', phone:'', avatar:'' }; S.view='dashboard'; renderMain();`);
+R(`S.profile = { name:'张老师', dept:'', phone:'', avatar:'' }; S.view='dashboard'; renderMain();`);
 const d17 = R(`$('mainArea').innerHTML`);
-if(/(早上好|中午好|下午好|晚上好|夜深了)/.test(d17) && d17.includes('吴章凡'))
+if(/(早上好|中午好|下午好|晚上好|夜深了)/.test(d17) && d17.includes('张老师'))
   pass('总览页问候 = 时段 + 个人中心姓名');
 else fail('总览页问候未同步姓名或时段');
 // 总览问候改为局部更新，不能整页重绘（否则输入/滚动被打断）
@@ -331,10 +331,13 @@ else fail('未见 5000ms 定时器：' + R('JSON.stringify(__timers.map(t=>t.ms)
 R('startQuoteRotation()');
 if(R('__timers.filter(t=>t.ms===5000).length') === 1) pass('重复进入应用不叠加定时器');
 else fail('定时器被重复挂载');
-// ⑤ 顶栏周次：学期名单独包一层，手机端才藏得掉
-R(`S.semester = { name:'2026-2027 学年第一学期', start:'2026-09-07', weeks:18 }; renderTopbarWeek();`);
-if(R(`$('weekChip').innerHTML`).includes('wk-sem')) pass('周次徽章：学期名带 wk-sem 标记');
-else fail('周次徽章缺 wk-sem 标记');
+// ⑤ 顶栏周次：v2.1.2 起只显示日期 + 第 N 周，不再显示学期名
+R("S.semester = { name:'2026-2027 学年第一学期', start:'2026-09-07', weeks:18 }; renderTopbarWeek();");
+const chip67 = R("$('weekChip').innerHTML");
+if(chip67.indexOf('第') >= 0 && chip67.indexOf('周') >= 0
+   && chip67.indexOf('2026-2027 学年第一学期') < 0 && chip67.indexOf('wk-sem') < 0)
+  pass('周次徽章：只显示日期 + 第 N 周（学期名已按 v2.1.2 去掉）');
+else fail('周次徽章内容异常: ' + chip67);
 // ⑥ 手机端样式（源码级断言，防止以后被误删）
 const css = (html.match(/<style[^>]*>[\s\S]*?<\/style>/gi) || []).join('');
 const cssNeed = [
@@ -458,9 +461,11 @@ else fail('第 ② 步异常');
 R(`openOnboarding(3);`);
 if(R(`$('modalRoot').innerHTML`).includes('openImport()')) pass('第 ③ 步：可点「现在导入学生表」直达导入框');
 else fail('第 ③ 步缺导入按钮');
-R(`openOnboarding(4);`);
-if(R(`$('modalRoot').innerHTML`).includes('openGradeImport()')) pass('第 ④ 步：可点「现在导入成绩单」直达成绩导入');
-else fail('第 ④ 步缺导入按钮');
+R("openOnboarding(4);");
+const w4 = R("$('modalRoot').innerHTML");
+if(w4.indexOf('openImport(') >= 0 && w4.indexOf('现在导入成绩单') >= 0 && w4.indexOf('成绩表也走这个入口') >= 0)
+  pass('第 ④ 步：可点「现在导入成绩单」直达统一导入入口（带成绩说明）');
+else fail('第 ④ 步缺导入按钮或提示');
 // ⑥ 进度清单：勾一份、另一份仍是空的
 R(`openOnboarding(0); wizGot('student');`);
 const wc = R(`$('modalRoot').innerHTML`);
@@ -478,112 +483,98 @@ else fail('guideSeen 未置位');
 if(JSON.parse(R(`__store.get(${JSON.stringify(R('STORE_KEY'))})`) || '{}').guideSeen === true)
   pass('guideSeen 已落盘');
 else fail('guideSeen 未落盘');
-// ⑨ 新用户仍会看到引导；老数据（无该字段）不打扰 —— 源码级断言
-if(/if\(!S\.guideSeen\) setTimeout\(\(\)=>\{ if\(!S\.guideSeen\) openOnboarding\(\); \}, 420\)/.test(html))
-  pass('新用户：进入应用后自动弹一次引导');
-else fail('自动弹引导的条件被改动');
+// ⑨ v2.1.1 起不再自动弹引导（遮罩盖全屏但用户没意识到是弹窗）；入口常驻侧栏/个人中心
+const enterAppSrc = (()=>{ const i = appSrc.indexOf('function enterApp('); if(i < 0) return ''; const j = appSrc.indexOf('\n}', i); return j > 0 ? appSrc.slice(i, j + 2) : ''; })();
+if(enterAppSrc && enterAppSrc.indexOf('openOnboarding') < 0)
+  pass('进入应用不自动弹引导（v2.1.1：入口常驻侧栏「导入指引」/个人中心）');
+else fail('enterApp 仍自动弹引导或被改动');
 if(html.includes('S.guideSeen = d.guideSeen === undefined ? true : !!d.guideSeen'))
   pass('老数据无 guideSeen 字段 → 视为看过（不打扰老用户）');
 else fail('老数据兼容逻辑被改动');
-
-console.log('\n[6.95] v1.9：宿舍查寝卫生打分表（A4 横版）');
-// ① 默认值
+console.log('');
+console.log('[6.95] v2.6.2：宿舍安全卫生检查评分表（学校统一格式 · A4 竖版）');
+// ① 默认值（当前模型：标题/日期/检查人/学院/满分/范围）
+R("S.profile = { name:'张老师', dept:'外国语学院', phone:'', avatar:'' };");
 const dcDef = R('dormCheckDefaults()');
-if(dcDef.items.length === 8 && dcDef.full === 10 && dcDef.withNames === true && dcDef.scope === 'view')
-  pass('打分表默认：8 项打分 × 每项 10 分 / 打印名单 / 当前筛选');
+if(dcDef.title === '学生宿舍安全卫生检查评分表' && dcDef.full === 100 && dcDef.scope === 'view'
+   && dcDef.checker === '张老师' && dcDef.dept === '外国语学院')
+  pass('打分表默认：学校统一标题 / 满分 100 / 当前筛选 / 检查人取个人中心姓名');
 else fail('打分表默认值异常：' + JSON.stringify(dcDef));
-if(R(`S.profile.name`) === '吴章凡' || dcDef.checker === R(`S.profile.name`))
-  pass('检查人默认取个人中心姓名');
-else fail('检查人未取个人中心姓名');
-// ② 让宿舍页处于「全部宿舍」状态，作为导出基数
-R(`gotoDorm();`);
-const dormRows = R(`dormView().length`);
-const dormAll  = R(`dormRooms(S.students).filter(r=>r.key!=='').length`);
-if(dormRows > 0 && dormAll >= dormRows) pass(`宿舍看板可导出基数：当前筛选 ${dormRows} 间 / 全部 ${dormAll} 间`);
-else fail(`宿舍基数异常：rows=${dormRows} all=${dormAll}`);
-// ③ 宿舍看板卡片头必须有导出按钮
-if(R(`$('mainArea').innerHTML`).includes('openDormCheckExport()') && R(`$('mainArea').innerHTML`).includes('🖨 查寝打分表'))
-  pass('宿舍看板卡片头：🖨 查寝打分表按钮');
-else fail('宿舍看板缺打分表按钮');
-// ④ 弹窗：范围切换显示两个数量
-R(`dormCheckOpt = null; openDormCheckExport();`);
-const m19 = R(`$('modalRoot').innerHTML`);
-if(m19.includes('A4') && m19.includes('横向') && m19.includes('当前筛选') && m19.includes('本批全部'))
-  pass('导出弹窗：标题/日期/检查人/打分项/范围/名单开关齐全，并说明 A4 横向');
+R("S.profile.dept = '';");
+if(R("dormCheckDefaults().dept") === '外国语学院') pass('学院留空时回落「外国语学院」');
+else fail('学院默认值异常');
+// ② 宿舍看板处于全部宿舍，作为导出基数
+R("gotoDorm();");
+const dormRows = R('dormView().length');
+const dormAll  = R("dormRooms(S.students).filter(r=>r.key!=='').length");
+if(dormRows > 0 && dormAll >= dormRows) pass('宿舍看板可导出基数：当前筛选 ' + dormRows + ' 间 / 全部 ' + dormAll + ' 间');
+else fail('宿舍基数异常：rows=' + dormRows + ' all=' + dormAll);
+// ③ 宿舍看板工具栏必须有导出按钮
+const dormPage = R("$('mainArea').innerHTML");
+if(dormPage.indexOf('openDormCheckExport()') >= 0 && dormPage.indexOf('🖨 安全卫生评分表') >= 0)
+  pass('宿舍看板工具栏：🖨 安全卫生评分表按钮');
+else fail('宿舍看板缺评分表按钮');
+// ④ 弹窗：A4 竖版 + 10 列说明 + 范围切换两个数量
+R("dormCheckOpt = null; openDormCheckExport();");
+const m19 = R("$('modalRoot').innerHTML");
+if(m19.indexOf('A4 竖版') >= 0 && m19.indexOf('10 列') >= 0 && m19.indexOf('当前筛选') >= 0 && m19.indexOf('本批全部') >= 0
+   && m19.indexOf('满分分值') >= 0 && m19.indexOf('检查人') >= 0 && m19.indexOf('学院 / 单位') >= 0 && m19.indexOf('doDormCheckExport()') >= 0)
+  pass('导出弹窗：标题/日期/检查人/学院/满分/范围齐全，并说明 A4 竖版 10 列格式');
 else fail('打分表弹窗渲染异常');
-// ⑤ 生成独立打印页：A4 横向 + 表头重复 + 列数与项数对齐
-const o19 = Object.assign(R('dormCheckDefaults()'), { scope:'all', title:'测试打分表', date:'2026-09-22', checker:'吴章凡' });
-R(`dormCheckOpt = ${JSON.stringify(o19)};`);
-const dcHtml = R(`buildDormCheckHtml(dormCheckOpt)`);
-if(dcHtml.includes('@page { size: A4 landscape;')) pass('打印页声明 A4 横向（A4 landscape）');
-else fail('打印页未声明 A4 横向');
-if(dcHtml.includes('display:table-header-group')) pass('每页表头自动重复'); else fail('表头未设置重复');
-if(dcHtml.includes('window.print()')) pass('打印页自带「打印」按钮'); else fail('打印页缺打印按钮');
+// ⑤ 生成打印页：A4 竖版 + 每页重复表头 + 11 列（10 列统一格式 + 宿舍成员）
+const o19 = Object.assign(R('dormCheckDefaults()'), { scope:'all', title:'测试评分表', date:'2026-09-22', checker:'张老师', dept:'外国语学院', full:100 });
+R('dormCheckOpt = ' + JSON.stringify(o19) + ';');
+const dcHtml = R('buildDormCheckHtml(dormCheckOpt)');
+if(dcHtml.indexOf('@page { size: A4 portrait;') >= 0) pass('打印页声明 A4 竖版（A4 portrait）');
+else fail('打印页未声明 A4 竖版');
+if(dcHtml.indexOf('display:table-header-group') >= 0) pass('每页表头自动重复'); else fail('表头未设置重复');
+if(dcHtml.indexOf('window.print()') >= 0) pass('打印页自带「打印」按钮'); else fail('打印页缺打印按钮');
 const colN = (dcHtml.match(/<col /g) || []).length;
-const wantColN = 3 + 1 + 1 + 8 + 2;      // 序号/楼/房 + 名单 + 人数 + 8 项 + 总分/备注
-if(colN === wantColN) pass(`列数 ${colN} 与「8 项打分 + 名单」对齐`);
-else fail(`列数错：${colN}，应为 ${wantColN}`);
-const rowN = (dcHtml.match(/<tr>\s*<td class="c idx"/g) || []).length;
-if(rowN === dormAll) pass(`行数 ${rowN} = 本批全部宿舍数`);
-else fail(`行数错：${rowN}，应为 ${dormAll}`);
-// ⑤b 「本批全部」必须按楼栋+房号自然序（打印表顺序乱了会漏查）
-const sheetRooms = (dcHtml.match(/<td class="c room">([^<]*)<\/td>/g) || []).map(m=>m.replace(/<[^>]*>/g,''));
-const sortedRooms = sheetRooms.slice().sort((a,b)=>String(a).localeCompare(String(b),'zh',{numeric:true}));
+if(colN === 11) pass('列数 11 = 学校统一格式 10 列 + 宿舍成员列');
+else fail('列数错：' + colN + '，应为 11');
+const wantTh = ['序号','检查日期','学院','楼栋','宿舍号','扣分内容','总分','评比结果','是否存在','整改情况','宿舍成员'];
+const missTh = wantTh.filter(t => dcHtml.indexOf(t) < 0);
+if(missTh.length === 0) pass('表头 11 列中文名称齐全');
+else fail('表头列缺失：' + missTh.join('、'));
+const rowN = (dcHtml.match(/<td class="c idx"/g) || []).length;
+if(rowN === dormAll) pass('行数 ' + rowN + ' = 本批全部宿舍数');
+else fail('行数错：' + rowN + '，应为 ' + dormAll);
+// ⑤b 本批全部按楼栋 + 房号自然序
+const sheetRooms = (dcHtml.match(/<td class="c room">[^<]*<\/td>/g) || []).map(s => s.replace(/<[^>]*>/g, ''));
+const sortedRooms = sheetRooms.slice().sort((a, b) => String(a).localeCompare(String(b), 'zh', { numeric:true }));
 if(sheetRooms.length === dormAll && sheetRooms.join('|') === sortedRooms.join('|'))
   pass('本批全部：按房号自然序排列（101 → 102 → …）');
-else fail('打印表房号未排序：' + sheetRooms.slice(0,6).join('、'));
-// ⑥ 姓名列不能被裁：不能 overflow:hidden，且每位学生是一个不可断开的标签
-if(/td\.names \{[^}]*\}/.test(dcHtml) && !/td\.names \{[^}]*overflow:hidden/.test(dcHtml)
-   && /td\.names \.nm \{[^}]*white-space:nowrap/.test(dcHtml)
-   && dcHtml.includes('<td class="names">') && !dcHtml.includes('<td class="c names">'))
-  pass('住宿人员列：不裁名字，姓名按「不可断开标签」整组换行');
-else fail('住宿人员列可能裁剪姓名或把「(4床)」劈成两行');
-// ⑦ 多人间（真实场景）每个人都得出现；演示数据每间 1 人，这里补 3 名舍友造一个 4 人间
-R(`S.students.push(
-  {'姓名1':'示例舍友甲','学号':202625429000,'宿舍楼':'100栋','房间号':'101','床位号':1,'性别':'男','班级':'金融2401'},
-  {'姓名1':'欧阳志远','学号':202625429001,'宿舍楼':'100栋','房间号':'101','床位号':2,'性别':'男','班级':'金融2401'},
-  {'姓名1':'司马海棠','学号':202625429002,'宿舍楼':'100栋','房间号':'101','床位号':3,'性别':'男','班级':'金融2401'},
-  {'姓名1':'上官云清','学号':202625429003,'宿舍楼':'100栋','房间号':'101','床位号':4,'性别':'男','班级':'金融2401'}
-);`);
-const o19full = Object.assign({}, o19, { scope:'view' });
-R(`dormCheckOpt = ${JSON.stringify(o19full)};`);
-const dcFull = R(`buildDormCheckHtml(dormCheckOpt)`);
-const room4 = ['示例舍友甲','欧阳志远','司马海棠','上官云清'];
-const miss4 = room4.filter(n => !dcFull.includes(n));
+else fail('打印表房号未排序：' + sheetRooms.slice(0, 6).join('、'));
+// ⑥ 宿舍成员列不能被裁：每个姓名是不可断开的标签
+if(dcHtml.indexOf('td.names {') >= 0 && dcHtml.indexOf('td.names .nm { display:inline-block; white-space:nowrap;') >= 0
+   && dcHtml.indexOf('<td class="names">') >= 0)
+  pass('宿舍成员列：不裁名字，姓名按「不可断开标签」整组换行');
+else fail('宿舍成员列可能裁剪姓名');
+// ⑦ 多人间：4 位住宿人员姓名全部落表（当前字段形态：宿舍楼 + 房间号 + 床位号）
+R("S.students.push("
+  + "{'姓名':'测试甲','学号':'2026990001','宿舍楼':'测试楼','房间号':'901','床位号':1,'性别':'男','班级':'测试2401'},"
+  + "{'姓名':'测试乙','学号':'2026990002','宿舍楼':'测试楼','房间号':'901','床位号':2,'性别':'男','班级':'测试2401'},"
+  + "{'姓名':'测试丙','学号':'2026990003','宿舍楼':'测试楼','房间号':'901','床位号':3,'性别':'男','班级':'测试2401'},"
+  + "{'姓名':'测试丁','学号':'2026990004','宿舍楼':'测试楼','房间号':'901','床位号':4,'性别':'男','班级':'测试2401'});");
+R("dormCheckOpt = Object.assign(dormCheckDefaults(), { scope:'view', title:'测试评分表', date:'2026-09-22', checker:'张老师', dept:'外国语学院', full:100 });");
+const dcFull = R('buildDormCheckHtml(dormCheckOpt)');
+const miss4 = ['测试甲','测试乙','测试丙','测试丁'].filter(n => dcFull.indexOf(n) < 0);
 if(miss4.length === 0) pass('4 人间：4 位住宿人员姓名全部落表（不被裁掉）');
 else fail('4 人间有成员姓名缺失：' + miss4.join('、'));
-R(`S.students.length -= 4;`);
-// ⑧ 关掉名单 → 名单列与列宽一起消失
-const o19b = Object.assign({}, o19, { withNames:false });
-R(`dormCheckOpt = ${JSON.stringify(o19b)};`);
-const dcNoName = R(`buildDormCheckHtml(dormCheckOpt)`);
-if(!dcNoName.includes('<th>住宿人员</th>') && !dcNoName.includes('width:45mm')
-   && (dcNoName.match(/<col /g)||[]).length === wantColN - 1)
-  pass('取消「打印名单」→ 名单列与列宽同步移除');
-else fail('取消名单后列未同步');
-// ⑨ 自定义打分项与满分联动
-const o19c = Object.assign({}, o19, { items:['地面','床铺','违规电器'], full:5 });
-R(`dormCheckOpt = ${JSON.stringify(o19c)};`);
-const dcC = R(`buildDormCheckHtml(dormCheckOpt)`);
-if(dcC.includes('违规电器') && dcC.includes('满分 15 分') && (dcC.match(/<col /g)||[]).length === 3+1+1+3+2)
-  pass('自定义 3 项 × 5 分 → 表头/列数/满分合计全部联动');
-else fail('自定义打分项未联动');
-// ⑩ 浏览器版导出走 window.open，不静默失败
+if(dcFull.indexOf('测试甲(1)') >= 0 && dcFull.indexOf('测试丁(4)') >= 0) pass('床位号与姓名一起显示');
+else fail('床位号未随姓名显示');
+R("S.students.length -= 4;");
+// ⑧ 浏览器版导出走 window.open（blob），不静默失败
 opened.length = 0;
-R(`dormCheckOpt = null;`);
-R(`window.__toastMsg = null; var _t2 = toast; toast = function(m){ window.__toastMsg = m; }; doDormCheckExport();`);
+R("dormCheckOpt = null;");
+R("window.__toastMsg = null; var _t2 = toast; toast = function(m){ window.__toastMsg = m; }; doDormCheckExport();");
 if(opened.length === 1 && String(opened[0]).startsWith('blob:')) pass('浏览器版：新标签页打开打印页（blob）');
 else fail('浏览器版导出未开新页：' + JSON.stringify(opened));
-// ⑪ 打分项被清空时必须拦住
-R(`dormCheckOpt = Object.assign(dormCheckDefaults(), { items:[] }); window.__toastMsg = null; doDormCheckExport();`);
-if(String(R('window.__toastMsg')).includes('打分项')) pass('打分项为空 → 拦住并提示');
-else fail('空打分项未被拦截');
-R(`toast = _t2; dormCheckOpt = null;`);
-// ⑫ 桌面版导出链路：写下载目录 → 自动打开（外壳命令必须都在）
+R("toast = _t2; dormCheckOpt = null;");
+// ⑨ 桌面版导出链路：写下载目录 → 自动打开（外壳命令必须都在）
 ['save_to_downloads', 'open_local_file'].forEach(cmd => {
-  if(html.includes(`'${cmd}'`)) pass('导出链路已调用外壳命令：' + cmd); else fail('缺少外壳命令调用：' + cmd);
+  if(html.includes("'" + cmd + "'")) pass('导出链路已调用外壳命令：' + cmd); else fail('缺少外壳命令调用：' + cmd);
 });
-
 console.log('\n[6.97] 演示数据的床位编组（v1.9）');
 /* 内置样例 80 人原本各占一间房 → 宿舍看板「80 间每间 1 人」、室友列全空、查寝表满屏 1 人房间。
    demoDorms 按性别编成 2~4 人/间；这里把编组结果统计成纯量再断言。 */
@@ -606,8 +597,8 @@ R(`window.__demoSum = (function(){
   };
 })();`);
 const ds = R('window.__demoSum');
-if(ds.rooms >= 15 && ds.rooms <= 40) pass(`演示学生编成 ${ds.rooms} 间房（原本 80 间，每间 1 人）`);
-else fail(`演示房间数异常：${ds.rooms}`);
+if(ds.rooms === 80) pass('演示学生（260 人）编成 ' + ds.rooms + ' 间房（每间 2~4 人）');
+else fail('演示房间数异常：' + ds.rooms + '（应为 80 间）');
 if(ds.min >= 2 && ds.max <= 4) pass(`每间 ${ds.min}~${ds.max} 人（真实寝室规模）`);
 else fail(`每间人数异常：${ds.min}~${ds.max}`);
 if(ds.mixed === 0) pass('没有男女混寝');
