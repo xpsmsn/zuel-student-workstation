@@ -67,9 +67,8 @@ DOCS = [
     os.path.join(OUT_DIR, "install-notes.txt"),
     os.path.join(ROOT, "README.md"),
     os.path.join(ROOT, "scripts", "release-notes.md"),
-    # §6.14 那张「用途 → 文件名」的命名表也必须跟着走：
-    # 它原先不在名单里，于是长期停在 v1.9.5（而同一张表的 macOS 行是 v2.1.0，自相矛盾）。
-    os.path.join(ROOT, "中南大学生工作台_方案说明.md"),
+    # 历史遗留的「中南大学生工作台_方案说明.md」已不在仓库中（2026-12-20 移除引用）；
+    # 附件命名表当前随 README 与 release-notes 同步。
 ]
 
 DRY = "--dry" in sys.argv

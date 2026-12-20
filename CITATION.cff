@@ -7,8 +7,8 @@ authors:
     given-names: "Zhangfan"
     alias: "xpsmsn"
     website: "https://github.com/xpsmsn"
-version: "2.8.1"
-date-released: "2026-12-14"
+version: "2.8.4"
+date-released: "2026-12-20"
 license: Apache-2.0
 repository-code: "https://github.com/xpsmsn/zuel-student-workstation"
 url: "https://github.com/xpsmsn/zuel-student-workstation"

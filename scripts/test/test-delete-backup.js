@@ -34,6 +34,8 @@ function fresh(){
      看起来就像"卡死"。这些定时器跟被测逻辑无关，直接桩掉。 */
   const sandbox = {
     console, setTimeout, clearTimeout,
+    addEventListener(){}, removeEventListener(){},
+    requestAnimationFrame:(fn)=>{ try{ fn(); }catch(e){} return 0; },
     setInterval:()=>0, clearInterval:()=>{},
     document: {
       getElementById:(id)=>{ const e = el(); e.id = id; return e; },
@@ -82,8 +84,11 @@ const hooked = appSrc
   .replace('function downloadJson(txt, filename){', 'function downloadJson(txt, filename){ __downloads.push({txt, filename});')
   .replace('function downloadCsv(csv, filename){', 'function downloadCsv(csv, filename){ __downloads.push({txt:csv, filename});');
 
+const storageSrc = blocks.find(s => s.includes('window.lsGet'));
+
 const { sandbox, store, reloads, downloads } = fresh();
 vm.createContext(sandbox);
+if(storageSrc) vm.runInContext(storageSrc, sandbox, { filename:'storage.js' });
 vm.runInContext(hooked, sandbox, { filename:'app.js' });
 
 /* const/let 声明不挂到 sandbox 上，必须用 runInContext 在同一词法环境里读取 */

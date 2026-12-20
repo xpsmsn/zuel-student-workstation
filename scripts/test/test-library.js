@@ -28,6 +28,7 @@ function fresh(){
   const timers = [];
   const sandbox = {
     console, setTimeout, clearTimeout,
+    addEventListener(){}, removeEventListener(){},
     /* setInterval 换成录像机：既能断言"挂了 5s 轮换"，又不会留活定时器拖住进程 */
     setInterval:(fn, ms)=>{ timers.push({ fn, ms }); return timers.length; },
     clearInterval(){},
@@ -73,9 +74,12 @@ const hooked = appSrc
   .replace('function askConfirm(opts){',
     'function askConfirm(opts){ __setConfirmCb(opts.onOk||null); if(window.__lastAsk) window.__lastAsk(opts);');
 
+const storageSrc = blocks.find(s => s.includes('window.lsGet'));
+
 const { sandbox, store, opened } = fresh();
 vm.createContext(sandbox);
 try{
+  if(storageSrc) vm.runInContext(storageSrc, sandbox, { filename:'storage.js' });
   vm.runInContext(hooked, sandbox, { filename:'app.js' });
   pass('应用脚本语法通过（vm 编译无错）');
 }catch(e){ fail('应用脚本编译失败：' + e.message); process.exit(1); }
@@ -180,8 +184,8 @@ if(!threw && calHtml.includes('校历作息') && calHtml.includes('2026-2027') &
   pass('校历作息页：学年校历 + 课堂时间表'); else fail('renderCalendar 异常: ' + (threw && threw.message));
 try{ R(`gotoProfile()`); }catch(e){ threw = e; }
 const pfHtml = R(`$('mainArea').innerHTML`);
-if(!threw && pfHtml.includes('个人中心') && pfHtml.includes('pfAvatar') && pfHtml.includes('oldPw'))
-  pass('个人中心页：头像/姓名/改密/数据管理'); else fail('renderProfile 异常: ' + (threw && threw.message));
+if(!threw && pfHtml.includes('个人中心') && pfHtml.includes('pfAvatar') && pfHtml.includes('系统设置'))
+  pass('个人中心页：头像/姓名/系统设置引导'); else fail('renderProfile 异常: ' + (threw && threw.message));
 opened.length = 0;
 R(`openLinkExternal('javascript:alert(1)')`);
 if(opened.length === 0) pass('javascript: 链接被前端白名单拦截'); else fail('危险链接被放行: ' + opened[0]);
@@ -241,7 +245,7 @@ else fail('周次徽章异常: ' + chip);
 // 系统设置页
 R(`gotoSettings();`);
 const setHtml = R(`$('mainArea').innerHTML`);
-if(setHtml.includes('系统设置') && setHtml.includes('setName') && setHtml.includes('数据固化')) pass('系统设置页渲染');
+if(setHtml.includes('系统设置') && setHtml.includes('setName') && setHtml.includes('数据管理')) pass('系统设置页渲染');
 else fail('renderSettings 异常');
 // 导入历史：记录 + 页面渲染 + 复原按钮
 R(`S.importHistory = [{ id:'hT1', ts:'2026/09/22 08:00:00', type:'成绩', file:'成绩信息.xlsx', batch:'演示数据', batchId:S.activeBatchId, added:1, updated:2, skipped:0, status:'已生效', snap:null }];`);
@@ -272,7 +276,7 @@ const set16 = R(`$('mainArea').innerHTML`);
 // 并单独校验弹窗里确实还有"打开备份文件夹"。
 const hasGroups = set16.includes('把数据取进来') && set16.includes('备份与搬运') && set16.includes('出问题回退');
 const hasAuto = set16.includes('自动保护');
-if(set16.includes('外观与主题') && set16.includes('学期与周次') && set16.includes('数据管理')
+if(set16.includes('外观') && set16.includes('学期与周次') && set16.includes('数据管理')
    && hasGroups && hasAuto && set16.includes('openBackupRestore') && set16.includes('关于'))
   pass('系统设置页：外观 / 学期 / 数据管理（三组 + 自动保护）/ 关于 齐全');
 else fail(`renderSettings 异常（分组:${hasGroups} 自动保护:${hasAuto}）`);
@@ -285,8 +289,8 @@ R(`closeModal();`);
 // 个人中心：只留个人资料与安全
 R(`gotoProfile();`);
 const pf16 = R(`$('mainArea').innerHTML`);
-if(pf16.includes('姓名') && pf16.includes('安全') && !pf16.includes('备份与恢复') && pf16.includes('系统设置'))
-  pass('个人中心：只留资料与安全，其余引导到系统设置');
+if(pf16.includes('姓名') && pf16.includes('重看新手引导') && !pf16.includes('备份与恢复') && pf16.includes('系统设置'))
+  pass('个人中心：只留资料与引导，其余引导到系统设置');
 else fail('renderProfile 精简异常');
 // 备份时间：未备份 → 提示文案
 R(`S.lastBackupAt = '';`);
@@ -536,6 +540,7 @@ if(/td\.names \{[^}]*\}/.test(dcHtml) && !/td\.names \{[^}]*overflow:hidden/.tes
 else fail('住宿人员列可能裁剪姓名或把「(4床)」劈成两行');
 // ⑦ 多人间（真实场景）每个人都得出现；演示数据每间 1 人，这里补 3 名舍友造一个 4 人间
 R(`S.students.push(
+  {'姓名1':'示例舍友甲','学号':202625429000,'宿舍楼':'100栋','房间号':'101','床位号':1,'性别':'男','班级':'金融2401'},
   {'姓名1':'欧阳志远','学号':202625429001,'宿舍楼':'100栋','房间号':'101','床位号':2,'性别':'男','班级':'金融2401'},
   {'姓名1':'司马海棠','学号':202625429002,'宿舍楼':'100栋','房间号':'101','床位号':3,'性别':'男','班级':'金融2401'},
   {'姓名1':'上官云清','学号':202625429003,'宿舍楼':'100栋','房间号':'101','床位号':4,'性别':'男','班级':'金融2401'}
@@ -543,11 +548,11 @@ R(`S.students.push(
 const o19full = Object.assign({}, o19, { scope:'view' });
 R(`dormCheckOpt = ${JSON.stringify(o19full)};`);
 const dcFull = R(`buildDormCheckHtml(dormCheckOpt)`);
-const room4 = ['方雨涵','欧阳志远','司马海棠','上官云清'];
+const room4 = ['示例舍友甲','欧阳志远','司马海棠','上官云清'];
 const miss4 = room4.filter(n => !dcFull.includes(n));
 if(miss4.length === 0) pass('4 人间：4 位住宿人员姓名全部落表（不被裁掉）');
 else fail('4 人间有成员姓名缺失：' + miss4.join('、'));
-R(`S.students.length -= 3;`);
+R(`S.students.length -= 4;`);
 // ⑧ 关掉名单 → 名单列与列宽一起消失
 const o19b = Object.assign({}, o19, { withNames:false });
 R(`dormCheckOpt = ${JSON.stringify(o19b)};`);

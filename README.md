@@ -1,7 +1,7 @@
 # ZUEL 辅导员工作台
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-1E5A63)](LICENSE)
-[![Desktop](https://img.shields.io/badge/桌面版-v2.8.3-1E5A63)](https://github.com/xpsmsn/zuel-student-workstation/releases)
+[![Desktop](https://img.shields.io/badge/桌面版-v2.8.4-1E5A63)](https://github.com/xpsmsn/zuel-student-workstation/releases)
 [![Android](https://img.shields.io/badge/安卓版-v2.4.11-1E5A63)](#-安卓版android-50)
 [![HarmonyOS](https://img.shields.io/badge/鸿蒙版-v1.0.2-1E5A63)](#-鸿蒙版harmonyos-next)
 [![Platforms](https://img.shields.io/badge/平台-Windows%20%7C%20macOS%20%7C%20Android%20%7C%20HarmonyOS-1E5A63)](#-平台支持)
@@ -22,8 +22,8 @@
 
 | 平台 | 当前版本 | 技术 | 获取方式 |
 |---|---|---|---|
-| Windows 10 / 11（64 位） | v2.8.3 | 单文件 HTML + 原生 JS，Tauri 套壳 | [GitHub Releases](https://github.com/xpsmsn/zuel-student-workstation/releases) 安装包 |
-| macOS（Intel / Apple 芯片通用） | v2.8.3 | 同上 | GitHub Releases 的 .dmg |
+| Windows 10 / 11（64 位） | v2.8.4 | 单文件 HTML + 原生 JS，Tauri 套壳 | [GitHub Releases](https://github.com/xpsmsn/zuel-student-workstation/releases) 安装包 |
+| macOS（Intel / Apple 芯片通用） | v2.8.4 | 同上 | GitHub Releases 的 .dmg |
 | HarmonyOS NEXT | v1.0.2 | ArkTS / ArkUI 原生 | **已上架**华为应用市场，搜索「鹿晓南辅导员工作台」 |
 | Android 5.0+ | v2.4.11 | WebView 轻量壳，复用桌面版同一份 HTML | GitHub Releases 附件 APK，约 1.7 MB（debug 签名） |
 | iOS | 构建中 | 同上，GitHub Actions 云端出包 | 未发布（等开发者证书签名） |
@@ -40,10 +40,10 @@
 
 | 附件（下载得到的名字） | 改名成 | 适合谁 |
 |---|---|---|
-| `ZUEL-StudentWorkstation-v2.8.3-Setup.exe` | `ZUEL 辅导员工作台-v2.8.3-安装程序.exe` | **多数人选这个**：双击按向导装，装完桌面 / 开始菜单可启动，不需要管理员权限 |
-| `ZUEL-StudentWorkstation-v2.8.3-Portable.exe` | `ZUEL 辅导员工作台-v2.8.3-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
-| `ZUEL-StudentWorkstation-v2.8.3-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.3-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
-| `ZUEL-StudentWorkstation-v2.8.3-macOS.dmg` | `ZUEL 辅导员工作台-v2.8.3-macOS.dmg` | **Mac**：把程序拖进「应用程序」。Intel 与 Apple 芯片（M 系列）通用 |
+| `ZUEL-StudentWorkstation-v2.8.4-Setup.exe` | `ZUEL 辅导员工作台-v2.8.4-安装程序.exe` | **多数人选这个**：双击按向导装，装完桌面 / 开始菜单可启动，不需要管理员权限 |
+| `ZUEL-StudentWorkstation-v2.8.4-Portable.exe` | `ZUEL 辅导员工作台-v2.8.4-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
+| `ZUEL-StudentWorkstation-v2.8.4-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.4-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
+| `ZUEL-StudentWorkstation-v2.8.4-macOS.dmg` | `ZUEL 辅导员工作台-v2.8.4-macOS.dmg` | **Mac**：把程序拖进「应用程序」。Intel 与 Apple 芯片（M 系列）通用 |
 | `ZUEL-StudentWorkstation-Template.xlsx` | `student-template-full.xlsx` | **手里没有现成的表？** 填这张：50 列，只有姓名和学号必填 |
 | `install-notes.txt` | `安装说明.txt` | 打印版说明 |
 | `ZUEL-StudentWorkstation-Android-v2.4.11.apk` | `鹿晓南工作台-Android-WebView.apk` | 安卓手机用户（debug 签名，装新版前先卸载旧版） |
@@ -220,7 +220,7 @@ AGENTS.md                   ← AI 协作入口：先读这一份
 在论文、报告或研究成果中使用了本项目的代码、系统设计或数据格式，请引用：
 
 > Wu, Zhangfan (吴章凡, GitHub: xpsmsn). *ZUEL 辅导员工作台 (ZUEL Student Workstation)* [Computer software].
-> Version 2.8.1, 2026. https://github.com/xpsmsn/zuel-student-workstation
+> Version 2.8.4, 2026. https://github.com/xpsmsn/zuel-student-workstation
 
 BibTeX：
 
@@ -228,7 +228,7 @@ BibTeX：
 @software{zuel_student_workstation,
   author  = {Wu, Zhangfan},
   title   = {{ZUEL 辅导员工作台 (ZUEL Student Workstation)}},
-  version = {2.8.1},
+  version = {2.8.4},
   year    = {2026},
   url     = {https://github.com/xpsmsn/zuel-student-workstation},
   license = {Apache-2.0}

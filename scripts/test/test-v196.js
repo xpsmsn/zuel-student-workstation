@@ -39,6 +39,7 @@ function fresh(){
   const opened = [];
   const sandbox = {
     console, setTimeout, clearTimeout,
+    addEventListener(){}, removeEventListener(){},
     setInterval:(fn, ms)=>1, clearInterval(){},
     document: {
       getElementById: id => cache.has(id) ? cache.get(id) : mk(id),
@@ -80,9 +81,12 @@ const blocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m
 const appSrc = blocks.filter(s => s.includes('function doImport')).sort((a,b)=>b.length-a.length)[0];
 if(!appSrc){ console.error('找不到应用脚本块'); process.exit(1); }
 
+const storageSrc = blocks.find(s => s.includes('window.lsGet'));
+
 const { sandbox } = fresh();
 vm.createContext(sandbox);
 try{
+  if(storageSrc) vm.runInContext(storageSrc, sandbox, { filename:'storage.js' });
   vm.runInContext(appSrc, sandbox, { filename:'app.js' });
   pass('应用脚本编译通过');
 }catch(e){ fail('应用脚本编译失败：' + e.message); process.exit(1); }

@@ -1,3 +1,23 @@
+## v2.8.4
+
+**修复勾选交互导致的列表跳顶，并把演示数据换成明显的虚构占位数据。**
+
+### 修复
+- **点击勾选框不再跳回列表头 / 顶部**：列表行勾选、表头全选、窄屏卡片全选改为就地更新（不再整页重绘）；
+  通用焦点恢复改用稳定锚点 + `focus({ preventScroll: true })`，并给勾选框补 `scroll-margin`；
+  导入向导列勾选、日历待办勾选也改为就地刷新。
+- 修复深色主题首屏白闪、导入向导列排除、安全提示、安全存储降级提示、学期首日保真等上一轮体检问题
+  （详见仓库 `CHANGELOG-本次优化.md`）。
+
+### 隐私
+- 内置演示数据改为明显虚构的占位数据：`示例学生001`…`示例学生260`、`DEMO0001` 类学号、
+  `000-0000-0001` 占位号码、`示例省示例市` 地址与 `@example.com` 邮箱；
+  成绩与评优分布收敛为演示形态，不再基于任何真实样例。
+
+- 版本号 2.8.4。
+
+---
+
 ## v2.8.3
 
 **修复桌面端启动相关的问题，并把仓库按多端规范重新整理。**
@@ -26,9 +46,9 @@ GitHub 不支持中文文件名，附件用英文名，下载后按下表改名�
 
 | 附件（下载得到的名字） | 改名成 | 适合谁 |
 |---|---|---|
-| `ZUEL-StudentWorkstation-v2.8.3-Setup.exe` | `ZUEL 辅导员工作台-v2.8.3-安装程序.exe` | **多数人选这个**：双击按向导装，装完桌面 / 开始菜单可启动，不需要管理员权限 |
-| `ZUEL-StudentWorkstation-v2.8.3-Portable.exe` | `ZUEL 辅导员工作台-v2.8.3-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
-| `ZUEL-StudentWorkstation-v2.8.3-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.3-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
+| `ZUEL-StudentWorkstation-v2.8.4-Setup.exe` | `ZUEL 辅导员工作台-v2.8.4-安装程序.exe` | **多数人选这个**：双击按向导装，装完桌面 / 开始菜单可启动，不需要管理员权限 |
+| `ZUEL-StudentWorkstation-v2.8.4-Portable.exe` | `ZUEL 辅导员工作台-v2.8.4-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
+| `ZUEL-StudentWorkstation-v2.8.4-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.4-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
 | `ZUEL-StudentWorkstation-Template.xlsx` | `student-template-full.xlsx` | **手里没有现成的表？** 填这张：50 列，只有姓名和学号必填 |
 | `install-notes.txt` | `安装说明.txt` | 打印版说明 |
 | `ZUEL-StudentWorkstation-Android-v2.4.11.apk` | `鹿晓南工作台-Android-WebView.apk` | **安卓手机**：Android 5.0+，约 1.7 MB；当前为 debug 签名，覆盖安装前先卸载旧版 |
