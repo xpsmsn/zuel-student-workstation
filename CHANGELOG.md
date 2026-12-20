@@ -9,6 +9,47 @@
 
 ---
 
+## [v2.8.5] — 2026-12-20
+
+**发布工程更新：版本号升至 2.8.5，补齐 Windows 代码签名准备与分发说明。**
+
+### 1. 版本号
+- 唯一来源 `apps/desktop/package.json`：`2.8.4` → **`2.8.5`**；运行 `node scripts/sync/sync-version.js` 同步
+  `shared/workstation.html` 的 `APP_VER`（`v2.8.5 · 2026-12-20`）、`apps/desktop/src-tauri/tauri.conf.json`、
+  `apps/desktop/src-tauri/Cargo.toml`；
+- 手动同步 `Cargo.lock` 根包、`package-lock.json`、`README.md`、`CITATION.cff`、
+  `scripts/release-notes.md`、`release/install-notes.txt` 与 `release/启动工作台.bat`（保持 GBK 编码），
+  并更新平台与签名文档中的现状描述。
+- 本版不含新功能改动；数据格式与 `identifier`（`cn.edu.zuel.studentworkstation`）未变，可直接覆盖安装。
+
+### 2. 代码签名准备（当前仍未签名）
+- **本机核查**：`Cert:\CurrentUser\My` 只有一张 `CN=localhost` 的服务器身份验证证书（无代码签名 EKU），
+  `Cert:\LocalMachine\My` 为空 → 没有可用的正式代码签名证书，**没有伪造签名**。
+- **签名准备件**：`scripts/pack/sign-release.ps1` 改为从环境变量 `SIGN_CERT_PFX` /
+  `SIGN_CERT_PASSWORD` / `SIGN_TIMESTAMP_URL`（或已导入证书库的指纹 `SIGN_CERT_THUMBPRINT`）读取；
+  缺少证书或口令时明确报错退出（退出码 1），不再静默跳过。PFX 先临时导入当前用户证书库、用指纹调用
+  signtool（SHA256 + RFC3161 时间戳），结束后删除临时导入证书，避免口令出现在命令行。
+- **分发说明**：`docs/release/windows-signing.md` 更新为 2.8.5 现状，补充证书获取路径对比
+  （OV / EV / Azure Trusted Signing / 自签名开发证书）、自签名仅限内部试用且在未信任机器上不能消除
+  SmartScreen 提示、拿到证书后的一条命令，以及 Tauri 2 的 `bundle.windows.signCommand` 支持说明
+  （当前未配置，避免无证书时 `tauri build` 失败）。
+- **防泄漏**：`.gitignore` 增加证书与私钥文件忽略规则（`*.pfx` / `*.p12` / `*.pvk` / `*.key` 等）。
+- **实测结果**：三个 v2.8.5 安装包 `Get-AuthenticodeSignature` 均为 `NotSigned`（如实标注未签名）。
+
+### 3. 字段口径决定
+- `家庭电话` 与 `家长电话` 保持**两个独立字段，不做互补合并**；当前产品已符合该口径，本轮**未改代码**。
+- 核对：`shared/workstation.html` 的别名表只将「母亲电话 / 母亲手机 / 监护人电话 / 家长联系方式 /
+  第二联系人电话」归为 `家庭电话`，将「父亲电话 / 父亲手机」归为 `家长电话`；两个字段各自落位，
+  一方为空时不用另一方顶替。`scripts/test/test-import.js` 的 `[10]` 用例（165 项）守住该口径。
+
+### 4. 发布产物
+- 重新构建并打包 2.8.5 三件套（绿色版 exe / 安装程序 exe / 单位部署 MSI），产物落 `release/`
+  （被 `.gitignore` 忽略，不入库）；版本号与 2.8.4 不同名，可直接覆盖升级，数据不丢。
+- 产物仍未签名，Windows 首次运行可能触发 SmartScreen / 杀软提示。详细清单与验证总表见
+  `CHANGELOG-本次优化.md` 第五轮。
+
+---
+
 ## [v2.8.4] — 2026-12-20
 
 **修复勾选交互导致页面跳回列表头 + 演示种子数据改为明显虚构占位值。**

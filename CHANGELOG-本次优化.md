@@ -2,13 +2,157 @@
 
 - 工作目录：`D:\Develop\Counselorworkstation\.worktrees\feat-auto-20261220-3e012254`
 - 分支：`feat/auto-20261220-3e012254`（基线 commit `65dc76a`，与 `main` 同点）
-- 交付状态：前三轮两笔提交 `9c25b98`、`1b16d66` 已由主对话合并回 `main` 并推送至 `origin/main`；第四轮（最新）为本文件所在提交，随后同样合并推送
-- 版本号：**`2.8.4`**（唯一来源 `apps/desktop/package.json`；第二轮由 `2.8.3` 按语义化 patch 递增，此后按用户要求锁定 2.8.4，未再递增）
-- 说明：本文件记录四轮工作——**第四轮（最新，紧随此标题）**、第三轮、第二轮、第一轮；历史章节保留当时原文，其中未提交/待拍板事项已由后续轮次收口。
+- 交付状态：前四轮提交（`9c25b98`、`1b16d66`、`77de1fa`、`b8b5a7f`）已由主对话合并回 `main` 并推送至 `origin/main`；第五轮（最新）为本文件所在提交（在 `b8b5a7f` 之上新增的本地提交），未 push、未合并回主目录、未建 PR
+- 版本号：**`2.8.5`**（唯一来源 `apps/desktop/package.json`；第五轮按用户明确指定由 `2.8.4` 升至 `2.8.5`；后续版本号仍由用户指定，不自行递增）
+- 说明：本文件记录五轮工作——**第五轮（最新，紧随此标题）**、第四轮、第三轮、第二轮、第一轮；历史章节保留当时原文，其中未提交/待拍板事项已由后续轮次收口。
 
 ---
 
-## 第四轮（最新）：空值哨兵清洗、同类型多表不再静默漏导、import 测试转绿
+## 第五轮（最新）：版本升至 2.8.5、代码签名准备与分发说明
+
+> 本轮为发布工程与分发准备，不改产品业务逻辑；版本号按用户明确指定由 2.8.4 升至 2.8.5。按用户要求：不 push、不合并回主目录、不建 PR。
+
+### 5.1 版本号升级清单（2.8.4 → 2.8.5）
+
+唯一来源：`apps/desktop/package.json` 的 `version` 改为 `2.8.5`。随后：
+
+- `node scripts/sync/sync-version.js`（exit 0）输出：
+  ```
+  [sync-version] 唯一来源 apps/desktop/package.json = 2.8.5
+    ↻ HTML APP_VER → v2.8.5 · 2026-12-20
+    ↻ tauri.conf.json version → 2.8.5
+    ↻ Cargo.toml version → 2.8.5
+  ```
+- 手动同步：
+  - `apps/desktop/package-lock.json`（顶层 + `packages[""]` 两处）
+  - `apps/desktop/src-tauri/Cargo.lock` 根包 `zuel-student-workstation` 一行（依赖 `memchr 2.8.3` 未动）
+  - `CITATION.cff`（`version: "2.8.5"`，`date-released: "2026-12-20"`）
+  - `README.md`（横幅 badge、平台表、附件表、Citation、BibTeX 共 13 处 `2.8.4` → `2.8.5`）
+  - `CHANGELOG.md` 新增 `[v2.8.5] — 2026-12-20` 章节；`scripts/release-notes.md` 顶部新增 `v2.8.5` 段，并由 `pack-release.py` 同步附件表文件名
+  - `release/install-notes.txt`（标题 / 文件名 / 「这一版做了什么」/ 版本号 2.8.5）；`release/启动工作台.bat` 保持 **GBK 编码**（74 字节，第 3 行指向 `ZUEL 辅导员工作台-v2.8.5-绿色版.exe`）
+  - 现状文档：`docs/platforms/README.md`、`docs/platforms/windows.md`、`docs/release/windows-signing.md`、`docs/REPO-MAP.md`、`PROJECT-HANDOFF.md`、`AGENTS.md §7`、`apps/desktop/README.md`、`scripts/README.md`
+- 构建产物内确认：`apps/desktop/src/index.html`（被 gitignore）的 `const APP_VER = 'v2.8.5 · 2026-12-20';`；两个 exe 的 FileVersion / ProductVersion 均为 `2.8.5`。
+- **残留核对（grep 2.8.3 / 2.8.4）**：当前版本字段、README 现状描述、安装说明、启动脚本均为 2.8.5；剩余 2.8.4 仅在以下**历史记录 / 历史注释 / 有意说明**中保留：
+  - `CHANGELOG.md`（新 v2.8.5 章节中的升级说明 + `[v2.8.4]` 历史章节）
+  - `CHANGELOG-本次优化.md`（本文件各轮历史章节）
+  - `scripts/release-notes.md` 的 `## v2.8.4` 历史段
+  - `PROJECT-HANDOFF.md` 新增的「2026-12-20：v2.8.4 → v2.8.5」历史条目；`docs/release/windows-signing.md` 中「v2.8.3 去掉启动杀进程」历史说明
+  - `release/install-notes.txt` 中「包含 2.8.4 的全部修复与改进」有意说明
+  - 历史代码注释：`shared/workstation.html:11671,11691,12023`、`scripts/test/test-week-calib.js:1`、`scripts/test/test-v196.js:1,711,712`、`scripts/test/test-import.js:4`、`scripts/test/read-xlsx.py:60`
+  - `2.8.3` 残留：`apps/desktop/src-tauri/Cargo.lock:2062` 为依赖 `memchr` 的版本号（非本项目版本）；其余均为历史 changelog / 历史条目说明。
+- `python scripts/pack/pack-release.py --dry` 与 `--selftest` 均 exit 0，无遗漏同步项。
+
+### 5.2 代码签名：现状调查、签名准备与是否真签上
+
+**只读调查（2026-12-20 本机实测）**
+
+- 证书库：`Cert:\CurrentUser\My` 只有一张 `CN=localhost`、EKU `1.3.6.1.5.5.7.3.1`（服务器身份验证）、无代码签名用途的自签证书；`Cert:\LocalMachine\My` 为空。**没有可用的正式代码签名证书**。
+- 工具：`signtool.exe` 存在（`C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe`）；Tauri WiX 工具 `WixTools314` 存在；`@tauri-apps/cli` 配置 schema 支持 `bundle.windows.signCommand`（`CustomSignCommandConfig`，`%1` 占位符）及证书指纹配置。
+- 仓库原有 `scripts/pack/sign-release.ps1`，但原版用 `WS_SIGN_*` 环境变量、无证书时静默 `exit 0`，且不检查证书 EKU —— 本轮按要求改写。
+
+**签名准备件交付**
+
+- `scripts/pack/sign-release.ps1`：
+  - 环境变量：`SIGN_CERT_PFX`、`SIGN_CERT_PASSWORD`、`SIGN_TIMESTAMP_URL`（默认 `http://timestamp.digicert.com`）；另支持 `SIGN_CERT_THUMBPRINT`（证书库指纹，正式证书推荐用法，口令不进脚本）。
+  - 缺少证书 / 口令 / 证书文件时**明确报错并 exit 1**（已实测输出三行错误说明与 `EXIT=1`）；找不到当前版本包、找不到 signtool 也会报错退出。
+  - 只签 `release/` 下与 `tauri.conf.json` 版本一致（`v2.8.5`）的 exe / msi，不会误签历史版本。
+  - 使用 PFX 时用 `X509Certificate2` + `EphemeralKeySet` 读取指纹 → 临时导入 `Cert:\CurrentUser\My` → 用 `/sha1` 指纹调用 signtool（`/fd sha256`、`/tr ...`、`/td sha256`）→ `finally` 中删除临时导入证书；口令不写进进程命令行、不打印、不回显。
+  - 签名前检查证书带私钥、EKU 含 `1.3.6.1.5.5.7.3.3`（用 localhost 服务器证书实测被拒：`证书 ... 不含代码签名用途（EKU 1.3.6.1.5.5.7.3.3），不能用于代码签名`，exit 1）。
+- `.gitignore` 新增证书 / 私钥忽略规则：`*.pfx`、`*.p12`、`*.pvk`、`*.key`、`*.pem`、`*.cer`、`*.crt`、`.signing/`。
+- `docs/release/windows-signing.md` 更新：2.8.5 现状与本次核查结论、签名准备件环境变量表、证书获取路径对比（OV / EV / Azure Trusted Signing / 自签名开发证书及局限）、拿到证书后的操作与一条命令、Tauri 2 `signCommand` 支持说明。
+- 自签名开发证书（**仅内部试用，不冒充正式签名**）：已生成 `CN=ZUEL Workstation Dev Self-Signed (NOT FOR RELEASE)`，指纹 `9B9D1FB6E2FB1A2994E98FAF500E858A4976108D`，有效期至 `2027-12-20`；PFX 与本地口令仅存在 `.verify/dev-signing/`（被 gitignore，不入库）。它只在导入并信任它的机器上有效，**消除不了外部 SmartScreen 提示**。
+
+**是否真签上：没有（如实）**
+
+- 正式发布产物（`release/` 下 2.8.5 三个包）**未签名**，因为本机没有正式证书；未使用自签名证书冒充。
+- 核验输出（2026-12-20 20:28 打包后）：
+
+  ```
+  ZUEL 辅导员工作台-v2.8.5-绿色版.exe   | NotSigned
+  ZUEL 辅导员工作台-v2.8.5-安装程序.exe | NotSigned
+  ZUEL 辅导员工作台-v2.8.5-单位部署.msi | NotSigned
+  ```
+
+- 脚本流程已用自签名开发证书在 `.verify/dev-signing/test-release*` 的副本上走通：
+  - PFX 临时导入分支：3 文件签名成功、带 RFC3161 时间戳（`TS=True`），`Get-AuthenticodeSignature` 状态为 `UnknownError`（根证书不受信任，自签名预期）；结束后证书库中无残留临时证书（`IN_STORE=False`）。
+  - 证书库指纹分支：3 文件同样签名成功、`TS=True`、状态 `UnknownError`。
+  - 正式受信证书签出的状态应为 `Valid`。
+- **接下来需要做的一件事**：购买 / 申请 OV 或 EV 代码签名证书并导入当前用户证书库（或准备外部 PFX），设好环境变量后执行：
+  `pwsh scripts/pack/sign-release.ps1`
+  再以 `Get-AuthenticodeSignature` 复核为 `Valid` 即可对外分发。
+
+### 5.3 电话字段口径决定
+
+- **拍板结论：`家庭电话` 与 `家长电话` 保持两个独立字段，不做互补合并；当前产品已符合，本轮不改代码。**
+- 核对证据：
+  - `shared/workstation.html:6574` 联系方式字段分组同时包含 `家长电话`、`家庭电话`；`:6599-6605` 别名表仅 `母亲电话 / 母亲手机 / 监护人电话 / 家长联系方式 / 第二联系人电话` → `家庭电话`，`父亲电话 / 父亲手机` → `家长电话`；产品无「一方为空拿另一方顶替」逻辑。
+  - `scripts/test/test-import.js` `[10]`（第 484–526 行）：`家庭电话`、`家长电话` 各自独立归一；`母亲电话 → 家庭电话`、`父亲电话 → 家长电话`；`床位 → 床位号`；导入落库 `家庭电话` 列只写 `家庭电话`、`家长电话` 为空就是空（不拿家庭电话顶替），反向亦然；`dormParts` 优先读 `床位号`、回退读 `床位`。
+  - 回归结果：`test-import.js` 165 ✓ / 0 ✗，exit 0。
+
+### 5.4 打包产物（2.8.5，落 `release/`，二进制被 .gitignore 忽略不入库）
+
+- 构建：`npm --prefix apps/desktop run build`，exit 0；Tauri 编译 + MSI / NSIS 打包，20:28 完成。
+- 整理：`python scripts/pack/pack-release.py`，exit 0（复制改名 + 同步文档文件名）。
+- 三件套（2026-12-20 20:28）：
+
+| 文件 | 字节数 | SHA256 | 版本 / 签名 |
+|---|---:|---|---|
+| `release/ZUEL 辅导员工作台-v2.8.5-绿色版.exe` | 9,756,672 | `90D128724315A5623258383E654E7E4F94D5067ED82D62792C6541FC59748DC4` | FileVersion / ProductVersion 2.8.5；NotSigned |
+| `release/ZUEL 辅导员工作台-v2.8.5-安装程序.exe` | 4,921,555 | `4D987FCE85D4EDD264F7E48CD69366E6E74FBA50965CDE67255A8AAE98B55D04` | FileVersion / ProductVersion 2.8.5；NotSigned |
+| `release/ZUEL 辅导员工作台-v2.8.5-单位部署.msi` | 6,266,880 | `1E50409EB9BE05F52DE6B3C727F7EB74BF2572714C0FB0098DAAC2D466EA778C` | MSI（文件名 2.8.5）；NotSigned |
+
+- `release/` 中同时保留 2.8.4 旧包（不同名，互不覆盖）；2.8.5 的安装路径 / 数据目录（`identifier`）未变，可直接覆盖升级。安装说明 `release/install-notes.txt` 与启动脚本 `release/启动工作台.bat`（GBK）已同步 2.8.5。
+- ⚠️ 三个包**未签名**，Windows 首次运行仍可能触发 SmartScreen / 杀软提示。
+
+### 5.5 验证总表（2026-12-20 最终复跑，日志在 `.verify/testlogs-r5/`，被 gitignore）
+
+| 检查 | 结果 | 退出码 |
+|---|---|---|
+| `node scripts/sync/sync-version.js` | 三处已一致（2.8.5） | 0 |
+| `node scripts/sync/build-desktop.js` | 2842.7 KB → 2913.1 KB | 0 |
+| `node scripts/test/check-syntax.js shared/workstation.html` | 8 个 script 块语法通过 | 0 |
+| `node scripts/test/test-desktop.js apps/desktop/src/index.html` | 28/28 | 0 |
+| `node scripts/test/test-award-filter.js shared/workstation.html` | 42 ✓ / 0 ✗ | 0 |
+| `node scripts/test/test-multisort.js shared/workstation.html` | 41 ✓ / 0 ✗ | 0 |
+| `node scripts/test/test-delete-backup.js shared/workstation.html` | 32 ✓ / 0 ✗ | 0 |
+| `node scripts/test/test-library.js shared/workstation.html` | 132 ✓ / 0 ✗ | 0 |
+| `node scripts/test/test-v196.js shared/workstation.html` | 315 ✓ / 0 ✗ | 0 |
+| `node scripts/test/test-week-calib.js shared/workstation.html` | 38 通过 / 0 失败 | 0 |
+| `node scripts/test/test-import.js shared/workstation.html` | 165 ✓ / 0 ✗ | 0 |
+| `node scripts/test/sortcheck.mjs` | 22/22 | 0 |
+| `node .verify/verify-checkbox-scroll.mjs`（无头 Edge，ignored） | 26/26 | 0 |
+| `python scripts/test/read-xlsx.py --selftest` | 41 ✓ / 0 ✗ | 0 |
+| `node .verify/verify-round4-import.mjs`（无头 Edge，ignored） | 33/33，6 张截图 | 0 |
+| `python scripts/pack/pack-release.py --dry` | 无遗漏同步项 | 0 |
+| `python scripts/pack/pack-release.py --selftest` | 20/20 正则自检通过 | 0 |
+| `npm --prefix apps/desktop run build` | Tauri 构建 MSI + NSIS 成功 | 0 |
+| `python scripts/pack/pack-release.py` | 复制改名 + 同步文档 | 0 |
+| `Get-AuthenticodeSignature`（release 2.8.5 三件套） | 均为 NotSigned | —（非脚本） |
+| `pwsh scripts/pack/sign-release.ps1`（无证书） | 明确报错，exit 1（预期） | 1 |
+| 自签名副本签名（PFX / 指纹分支） | 3 文件成功、TS=True、UnknownError（预期） | 0 |
+| 错误 EKU 证书（localhost）被拒 | 明确报错 | 1 |
+
+无任何测试由通过转失败；与第四轮终检计数完全一致。
+
+### 5.6 回退方法
+
+```powershell
+# 撤掉第五轮本地提交，回到第四轮说明补全提交 b8b5a7f（不动已推送历史）
+git reset --hard b8b5a7fb1dbda95d9ce039ff6483e96def904c06
+node scripts/sync/build-desktop.js
+# 若该提交已推送且要保留历史，改用：git revert <第五轮提交 hash>
+# 如需回到 2.8.4 安装包：旧三件套仍在 release/（v2.8.4-*，未改动）
+```
+
+### 5.7 待拍板 / 后续
+
+- 代码签名证书选型（OV / EV / Azure Trusted Signing）与采购，需吴老师决定；拿到证书后按 5.2 的一条命令完成签名并复核 `Valid`。
+- 是否把签名接入 Tauri 构建（`bundle.windows.signCommand`）等拿到证书后再评估（当前未配置，避免无证书构建失败）。
+- 本轮未 push、未合并回主目录、未建 PR；等待吴老师确认后再合并 / 发布。
+
+---
+
+## 第四轮：空值哨兵清洗、同类型多表不再静默漏导、import 测试转绿
 
 > 本轮原由任务会话执行，因 minimax 侧模型额度用尽在收尾阶段中断，改由主对话直接完成实现复核、验证、变更说明与提交。产品代码、测试脚本与打包产物均由任务会话在中断前完成，验证结果为主对话独立复跑所得。
 

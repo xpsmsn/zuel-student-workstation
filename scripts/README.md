@@ -11,7 +11,7 @@
 | 子目录 | 作用 | 典型入口 |
 | --- | --- | --- |
 | `sync/` | 同步：把原型同步成桌面版，并对齐版本号 | `node scripts/sync/build-desktop.js` |
-| `pack/` | 出包：图标 / 安装包 / 用户手册 / GitHub Release | `python scripts/pack/pack-release.py` |
+| `pack/` | 出包：图标 / 安装包 / 用户手册 / GitHub Release / 代码签名准备 | `python scripts/pack/pack-release.py`（签名：`pwsh scripts/pack/sign-release.ps1`） |
 | `test/` | 测试：语法 / 导入 / 内容库 / 桌面适配层 / 真实数据回归 | `node scripts/test/check-syntax.js shared/workstation.html` |
 | （归档） | 原 `archive/` 的历史残留 `award-fix.css` / `aw-now.png` 已移至 `archive/build-archive/`（不入库） | （不主动调用） |
 

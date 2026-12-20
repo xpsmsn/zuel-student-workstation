@@ -1,3 +1,22 @@
+## v2.8.5
+
+**发布工程更新：版本号升至 2.8.5，并补齐 Windows 代码签名准备与分发说明。**
+
+### 变更
+- 版本号升至 **2.8.5**（唯一来源 `apps/desktop/package.json`），同步桌面端安装包、应用内版本号、引用信息与发布文档。
+- 完善 Windows 代码签名准备：`scripts/pack/sign-release.ps1` 从环境变量
+  `SIGN_CERT_PFX` / `SIGN_CERT_PASSWORD` / `SIGN_TIMESTAMP_URL`（或证书库指纹 `SIGN_CERT_THUMBPRINT`）
+  读取证书，缺证书会明确报错退出；拿到正式 OV/EV 证书后可在打包完成后一条命令给三个包签名，
+  详见 `docs/release/windows-signing.md`。
+- 明确字段口径：`家庭电话` 与 `家长电话` 保持两个独立字段，不做互补合并（当前产品已符合，无需改动）。
+- 本版不含新的功能逻辑改动，数据格式与本机数据目录未变，可直接覆盖安装。
+
+> ⚠️ 本版安装包**仍未做代码签名**（当前构建机没有正式代码签名证书）。Windows 首次运行可能出现
+> SmartScreen / 杀软提示，选择「仍要运行 / 信任」即可；正式对外分发前请先按
+> `docs/release/windows-signing.md` 完成签名。
+
+---
+
 ## v2.8.4
 
 **修复勾选交互导致的列表跳顶，并把演示数据换成明显的虚构占位数据。**
@@ -46,9 +65,9 @@ GitHub 不支持中文文件名，附件用英文名，下载后按下表改名�
 
 | 附件（下载得到的名字） | 改名成 | 适合谁 |
 |---|---|---|
-| `ZUEL-StudentWorkstation-v2.8.4-Setup.exe` | `ZUEL 辅导员工作台-v2.8.4-安装程序.exe` | **多数人选这个**：双击按向导装，装完桌面 / 开始菜单可启动，不需要管理员权限 |
-| `ZUEL-StudentWorkstation-v2.8.4-Portable.exe` | `ZUEL 辅导员工作台-v2.8.4-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
-| `ZUEL-StudentWorkstation-v2.8.4-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.4-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
+| `ZUEL-StudentWorkstation-v2.8.5-Setup.exe` | `ZUEL 辅导员工作台-v2.8.5-安装程序.exe` | **多数人选这个**：双击按向导装，装完桌面 / 开始菜单可启动，不需要管理员权限 |
+| `ZUEL-StudentWorkstation-v2.8.5-Portable.exe` | `ZUEL 辅导员工作台-v2.8.5-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
+| `ZUEL-StudentWorkstation-v2.8.5-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.5-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
 | `ZUEL-StudentWorkstation-Template.xlsx` | `student-template-full.xlsx` | **手里没有现成的表？** 填这张：50 列，只有姓名和学号必填 |
 | `install-notes.txt` | `安装说明.txt` | 打印版说明 |
 | `ZUEL-StudentWorkstation-Android-v2.4.11.apk` | `鹿晓南工作台-Android-WebView.apk` | **安卓手机**：Android 5.0+，约 1.7 MB；当前为 debug 签名，覆盖安装前先卸载旧版 |

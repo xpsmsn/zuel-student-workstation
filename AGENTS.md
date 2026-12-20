@@ -102,7 +102,10 @@ cd apps/harmony && bash scripts/build-and-install.sh
 - 桌面版安装包走 GitHub Releases（`release/*.exe|msi|dmg` 不入库，`.gitignore` 已忽略）。
 - 鸿蒙 `.app` 走 AppGallery Connect「软件包管理」，**不走 GitHub Releases**。
 - 桌面版产物目前**未签名**（`Get-AuthenticodeSignature` = NotSigned）→ 会被 SmartScreen /
-  杀软提示「危险」。根本解法是购买代码签名证书并接入签名流程；删掉启动期杀进程逻辑只是
+  杀软提示「危险」。根本解法是购买 OV/EV 代码签名证书并接入签名流程（步骤与证书获取路径对比见
+  `docs/release/windows-signing.md`）；签名准备脚本为 `scripts/pack/sign-release.ps1`
+  （从环境变量 `SIGN_CERT_PFX` / `SIGN_CERT_PASSWORD` / `SIGN_TIMESTAMP_URL` 或证书库指纹
+  `SIGN_CERT_THUMBPRINT` 读取，缺证书明确报错退出；证书与私钥材料不入库）。删掉启动期杀进程逻辑只是
   消除「像恶意软件」的行为特征。
 
 ## 8. 目录变更后怎么维护本文档

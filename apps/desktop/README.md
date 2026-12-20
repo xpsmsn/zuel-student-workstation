@@ -69,5 +69,5 @@ python scripts/pack/pack-release.py                              # 产物复制�
 
 ## 已知限制
 
-- 三个安装包目前**未做代码签名**，新机器上会被 SmartScreen / 杀软提示。步骤见 `docs/release/windows-signing.md`。
+- 三个安装包目前**未做代码签名**，新机器上会被 SmartScreen / 杀软提示。拿到正式证书后执行 `pwsh scripts/pack/sign-release.ps1` 签名（环境变量与证书获取路径见 `docs/release/windows-signing.md`）。
 - macOS `.dmg` 由 `.github/workflows/build-macos.yml` 在云端构建（临时签名，首次打开需「右键 → 打开」）。

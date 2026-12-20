@@ -1,6 +1,6 @@
 # 项目接续指引（PROJECT-HANDOFF）
 
-> **给新会话的你：先读完本文再动手。** 本文件记录截至 2026-12-18 的项目状态、已定决策、未完成事项与操作约定，避免跨会话丢失上下文。项目事实以本文件 + git 历史为准；目录速查见 `AGENTS.md` 与 `docs/REPO-MAP.md`；校内政策、AGC 规则等外部信息按最新官方口径核验。
+> **给新会话的你：先读完本文再动手。** 本文件记录截至 2026-12-20 的项目状态、已定决策、未完成事项与操作约定，避免跨会话丢失上下文。项目事实以本文件 + git 历史为准；目录速查见 `AGENTS.md` 与 `docs/REPO-MAP.md`；校内政策、AGC 规则等外部信息按最新官方口径核验。
 
 ## 1. 项目是什么
 
@@ -8,7 +8,7 @@
 
 | 端 | 技术 | 当前版本 | 分发渠道 |
 |---|---|---|---|
-| 桌面版（Windows / macOS） | 单文件 HTML + 原生 JS，Tauri 套壳 | v2.8.3 | GitHub Releases（安装包附件） |
+| 桌面版（Windows / macOS） | 单文件 HTML + 原生 JS，Tauri 套壳 | v2.8.5 | GitHub Releases（安装包附件） |
 | 鸿蒙版（HarmonyOS NEXT） | ArkTS / ArkUI 原生 | v1.0.2 | AGC 邀请测试（.app 包，**不走 GitHub**） |
 | Android | WebView 轻量壳 + 独立移动界面层 + 手机原生化 + 学生详情页 | v2.4.11（约 1.7 MB，debug 签名，**未真机验证**） | 待定；构建见 `apps/android-webview/README.md` |
 | iOS | ArkUI-X（同上） | 工程就绪，待 Mac 出包 | 见 docs/release/ios-build-guide.md |
@@ -46,6 +46,18 @@ Counselorworkstation/
 **构建脚本的相对位置**：`scripts/sync/build-desktop.js` 自动定位仓库根，读取 `shared/workstation.html` 并生成 `apps/desktop/src/index.html`；`scripts/pack/pack-release.py` 从 `apps/desktop/src-tauri/target/release` 取产物写入 `release/`。
 
 ## 3. 历史已完成的工作（git 可查）
+
+### 2026-12-20：v2.8.4 → v2.8.5（勾选修复、演示数据脱敏、导入清洗/多表合并、签名准备）
+
+- 2.8.4：修复勾选跳顶；演示/种子数据替换为明显虚构占位值；空值哨兵清洗；同类型多表自动合并；
+  `test-import` 165 ✓ / 0 ✗；`test-library` / `test-v196` / `test-week-calib` 重写转绿。
+- 2.8.5：版本号升级（`apps/desktop/package.json` → `APP_VER` / `tauri.conf.json` / `Cargo.toml`）；
+  代码签名准备：`scripts/pack/sign-release.ps1` 从环境变量 `SIGN_CERT_PFX` / `SIGN_CERT_PASSWORD` /
+  `SIGN_TIMESTAMP_URL`（或 `SIGN_CERT_THUMBPRINT`）读取证书，缺证书明确报错退出；
+  `docs/release/windows-signing.md` 更新现状与证书获取路径对比；`.gitignore` 增加证书 / 私钥忽略规则；
+  `家庭电话` 与 `家长电话` 保持独立字段、不做互补合并（产品已符合，不改代码）。
+- 当前产物：`release/ZUEL 辅导员工作台-v2.8.5-{绿色版.exe,安装程序.exe,单位部署.msi}`，
+  **仍未签名**（本机无正式代码签名证书，`Get-AuthenticodeSignature` = NotSigned）。
 
 ### 2026-12-18：桌面端 v2.8.3 启动修复 + 多端目录重组
 

@@ -1,7 +1,7 @@
 # 仓库地图 · REPO-MAP
 
 > 面向 AI 协作者与新维护者的完整目录说明。**速查约定见根目录 `AGENTS.md`**。
-> 最后更新：2026-12-18（多端目录规范化重组 + v2.8.3 启动逻辑修复）。
+> 最后更新：2026-12-20（v2.8.5 发布工程更新 + Windows 代码签名准备与分发说明）。
 
 ## 1. 顶层目录树
 
@@ -114,6 +114,7 @@ apps/desktop/
 | `sync/build-desktop.js` | 由 `shared/workstation.html` 生成 `apps/desktop/src/index.html` |
 | `sync/sync-layer.js` / `sync/vendor-qrcode.js` | 手机同步面板与二维码库（被 build-desktop 注入） |
 | `pack/pack-release.py` | 把 `target/release` 产物复制改名进 `release/`，并同步文档里的版本文件名 |
+| `pack/sign-release.ps1` | 给 `release/` 下当前版本 exe / msi 做 Authenticode 签名（环境变量提供证书，缺证书报错退出；见 `docs/release/windows-signing.md`） |
 | `pack/publish-release.py` | 创建/更新 GitHub Release 并上传附件 |
 | `pack/make-release.py` | 旧版发布脚本（保留） |
 | `pack/make-icons.py` / `make-icns.py` | 由校徽生成 ico / icns 图标 |

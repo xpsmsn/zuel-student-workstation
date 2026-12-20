@@ -6,7 +6,7 @@
 | 构建 | `cd apps/desktop && npm run build` |
 | 产物 | `release/ZUEL 辅导员工作台-v<版本>-{绿色版.exe,安装程序.exe,单位部署.msi}` |
 | 发布 | GitHub Releases（安装包不入库） |
-| 现状 | v2.8.3；**未做代码签名**，新机器会被 SmartScreen / 杀软提示 |
+| 现状 | v2.8.5；**未做代码签名**（本机无正式证书），新机器会被 SmartScreen / 杀软提示；签名准备件见 `docs/release/windows-signing.md` |
 
 ## 三个包怎么选
 
