@@ -29,27 +29,95 @@
 
 **③ `test-import.js` 的 15 项旧断言按现行口径改写**
 
-- 依据第三轮的分类结论，这 15 项为旧断言（旧字段名口径与现行规范字段不一致），改为现行口径；**不为迁就旧断言回退产品行为**。
-- 脚本由「16 项失败 / exit 1」转为**全部通过 / exit 0**，并新增哨兵与多表两组用例。
+- 依据第三轮的分类结论，这 15 项为旧断言（旧字段名口径、旧内部契约或已废弃的选表交互），改为现行口径；**不为迁就旧断言回退产品行为**。
+- 脚本由「16 项失败 / exit 1」转为 **165 ✓ / 0 ✗、exit 0**，并新增哨兵与多表两组用例。
 
-### 4.2 本轮验证（主对话在提交前独立复跑，仓库根执行）
+#### 4.1.1 空值哨兵：最终清单、判定规则与防误伤证据
+
+实现位置：`shared/workstation.html:6651`（`EMPTY_SENTINEL_WORDS`）、`:6652`（`EMPTY_SENTINEL_SYMBOLS`）、`:6653`（`sentinelToEmpty`）、`:6684`（`normalizeRow` 调用清洗）。
+
+- **最终占位符清单（拍板口径）**：
+  - 词表（大小写不敏感，整格 trim 后完全相等）：`无`、`暂无`、`空`、`n/a`、`na`、`null`、`--`；
+  - 符号（仅限整格为**单个字符**）：`-`、`—`、`/`。
+- **判定规则**：只把整格 `trim()` 后**完全等于**清单项的单元格当空值；**绝不做包含式匹配**；非字符串值（如数字 `0`）不参与判定原样保留。
+- **刻意未纳入（拿不准 / 有真实语义，留待拍板）**：旧 `read-xlsx.py` 曾收的 `未定`、`待定`、`none`，以及旧符号集的 `–`、`－`、`~`、`～`、`\`、`|`；还有明显可能为有效值的 `否`、`0`、`A-1`、`-3` 等。清单宁可保守，不擅自扩大范围。
+- **防误伤证据**（`scripts/test/test-import.js` [8] 与无头实测）：
+  - 正向 18 个变体（`-`、`—`、`/`、`--`、`无`、`暂无`、`空`、`N/A`、`n/a`、`NA`、`na`、`null`、`NULL`、`  -  `、` n/a `、` NULL `、``、空白）→ 全部清空；
+  - 反向 13 个真实内容/有效值：`无违纪记录`、`暂无既往病史`、`家庭无其他成员`、`否`、`0`、`A-1`、`-3`、`滨湖1栋634-03`、`-/`、`——`、`none`、`未定`、`待定` → **全部原样保留**；
+  - 端到端：整列占位符归一为空并落库为空（不再出现名叫「-」的宿舍）；真实内容（`无违纪记录` / `暂无既往病史` / `暂无处分`）原样入库；
+  - 铁律②：已有学生的真值（宿舍 `滨湖1栋-601`、家庭地址 `湖北省武汉市`）不被哨兵/空值覆盖；无头实测中 DEMO0001 的已有宿舍/联系电话保持不变；
+  - 一致性：`scripts/test/read-xlsx.py:63-64` 同步同一份词表/符号，`:67` 改为严格等值判定，`:81` 的 `check_sentinel_parity()` 做 JS/Python 防漂移核对；自检 41 ✓ / 0 ✗（顺手修正 `parse_known_fields` 未含 `学号` 的陈旧自检项，`known.add("学号")` 在 `:145`）。
+
+#### 4.1.2 同类型多表：策略、合并语义与提示文案
+
+实现位置：`shared/workstation.html:11674`（`parseImportWorkbook` 逐表解析）、`:11701`（`processImportWorkbook` 工作簿分派）、`:10968`（`importSheetsCard` 确认页/完成页卡片）、`:11075`（`buildImportState` 写入 sheets/mergedSheets/rowSheets/renamedPairs）、`:11859`（`handleFile` 只做读文件）。
+
+- **分派策略**（沿用 v2.5.2 三类互斥判据，不改变单表/成绩表/评选表既有行为）：
+  1. 纯档案列最多的表当**档案表**（并列时成绩列少者优先）；
+  2. 同类型（同为普通学生名单 `student` / 同为入党积极分子名册 `roster`）且不含成绩列的其余档案表 → **自动合并**：列名归一后取并集（同名别名只保留一列并记录 `renamedPairs`），逐表转归一记录按并集列对齐，逐行记录来源表名（`rowSheets`，报错行号显示「表名 第 N 行」）；同一学号跨表出现时交给既有 `doImport` / `doImportMerge` 铁律合并（**空值不覆盖、备注不覆盖**）；
+  3. 评选列 ≥2 且 ≥ 纯档案列 → 评选表，落评选数据区；其余含成绩列 → 成绩表，落成绩层（判据、调用与旧版一致）；
+  4. 其余工作表**不静默丢弃**，进入 `importState.sheets` 清单并标明 `imported:false` 与原因：空表 / 只有表头 →「没有可导入的数据行」；缺学号 →「缺少「学号」列，无法按学号导入/合并」；异类型 →「工作表类型不同（入党积极分子名册 / 普通学生名单），未自动合并」；
+  5. 只有成绩表、无档案表时保留原兜底（首张有内容表当档案表并标注，其余表列为未导入）。
+- **提示文案**（确认页与完成页共用同一份 `importSheetsCard`；单表不显示，老界面不变）：
+  - 「本次读取到 N 张工作表」；
+  - 合并时高亮：「已合并 N 张同类型表（表名1、表名2）」+「· 表名A X 行 + 表名B Y 行，共 Z 行 → 列名归一后按学号逐列合并（空值不覆盖、备注不覆盖）」；
+  - 逐表清单：「表名：X 行 → 档案表 · 已合并导入 / 档案表 · 已导入 / 成绩表 · 已导入成绩层 / 评选表 · 已导入评选区 / 未导入（原因）」；
+  - 未导入警示（红色）：「⚠ 有 N 张工作表未导入：表名（原因）；……」+「未导入的工作表没有写入任何数据；若需要导入，请单独核对后处理。」；
+  - 结果对象同步带 `sheets` 与 `mergedSheets`（`doImport` `:12023-12024`、`doImportMerge` `:12189-12190`），测试与导出可核。
+
+#### 4.1.3 新增 / 改写用例清单
+
+`scripts/test/test-import.js`（CRLF；[1]–[6] 原样保留）：
+- **[7] 重写**：废弃 `mergeRowInto` 静态断言与手工拼 `cols` 的合成场景；改为经 `parseSheet` 的真实形状表走 `doImport()` 的追加/新建两条路径，断言铁律①②③、`internalMerged=1`、新建批次不含表外列；新增 `skipCols` 两条路径同口径测试；静态断言改为 `filterSkippedCols` 只有 1 个定义且入口 2 处调用（1 定义 + 2 调用 ≥3）。
+- **[8] 扩展**：哨兵常量精确匹配拍板清单；18 正向变体 / 13 反向保护 / `null` 与数字 `0`；两张虚构学生表的端到端清洗与落库；真实内容保留；铁律②已有真值不被覆盖。
+- **[9] 重写**：沙盒加载内联 SheetJS 块后现造 workbook；场景 A 双同类型表（学生名单A 3 行 + 学生名单B 2 行，共 5 行；列并集 6 列、`住宿地址→宿舍`、`rowSheets`、`excelRowNo(3)=="学生名单B 第 2 行"`、确认/完成页含「已合并 2 张同类型表（学生名单A、学生名单B）」与逐表行数、同号学生合并后 4 人、B 表补值、备注保留 A 表、哨兵清空）；场景 B 4 张表（1 导入 + 3 未导入，核对原因/行数/确认及完成页警示、名册未同步、缺学号表学生未入库）；场景 C 单表不显示多表卡。
+- **[10] 重写**：现行列名口径（`家庭电话`/`家长电话` 独立、`母亲电话→家庭电话`、`父亲电话→家长电话`、`床位→床位号`）；3 名虚构学生的家庭电话/家长电话/床位号落位；`dormParts` 优先读 `床位号` 并兼容旧键 `床位`。
+- **结果**：`165 ✓ / 0 ✗`，exit 0。
+
+`scripts/test/read-xlsx.py`：哨兵自检新增 `空`、`NA`、`null`、`-/`、`——`、`无违纪记录`、`暂无既往病史`、`家庭无其他成员` 等正反向用例；JS/Python 哨兵清单一致性核对通过；自检 41 ✓ / 0 ✗。
+
+无头 Edge 实走（`.verify/verify-round4-import.mjs`，独立临时 profile、全程虚构数据）：**33 项检查全部通过**、控制台无报错；夹具 `.verify/r4-sentinel.xlsx` / `r4-multi-same.xlsx` / `r4-multi-unimported.xlsx`；截图 `r4-sentinel-confirm.png`、`r4-sentinel-result.png`、`r4-multi-same-confirm.png`、`r4-multi-same-result.png`、`r4-multi-unimported-confirm.png`、`r4-multi-unimported-result.png`（均在被 gitignore 的 `.verify/`）。
+
+#### 4.1.4 15 项旧断言逐条对照（旧断言 → 现行口径 → 依据）
+
+| # | 旧断言（原文要点） | 现行口径 / 改写后断言 | 依据（代码位置或文档） |
+|---|---|---|---|
+| 1 | [新建批次] 铁律③：班委没被改成副班长（合成 `cols` 缺 `班委`） | 真实导入中 `rows` 的键来自同一表头、是 `cols` 的子集；改用真实形状表断言追加/新建两条路径铁律①②③ + `skipCols` 统一过滤，不再手工拼不一致的 `cols` | `shared/workstation.html:11925`（`filterSkippedCols`）、`:11939`（`doImport`）、`:12076`（`doImportMerge`） |
+| 2 | `★ mergeRowInto 只有一个定义 = 0，应为 1` | 现行代码无 `mergeRowInto` 函数；合并循环内联在 `doImport` 内部重复合并与 `doImportMerge` 两处，改为断言 `filterSkippedCols` 单一定义 + 入口两处调用 + 两路径行为一致 | `shared/workstation.html:11925`、`:11982`、`:12126` |
+| 3 | `★ 铁律①的合并循环全仓库只写一处 = 2，应为 1` | 两段循环分别服务「新建批次内部重复」与「追加/覆盖合并」；不要求唯一实现，由两条路径的铁律行为断言守住（备注永不覆盖两处均有） | `shared/workstation.html:11982`、`:12126` |
+| 4 | `doImport 的 CSV 内合并走 mergeRowInto` | 同上：该重构函数不存在；断言改为行为测试（新建批次同号两行合并为 1 条、备注取首行、空值不覆盖） | `shared/workstation.html:11939-12017`、`test-import.js` [7] |
+| 5 | `doImportMerge 的合并走 mergeRowInto` | 同上：断言改为行为测试（追加模式同号两行合并、备注保原值、空值不覆盖） | `shared/workstation.html:12076-12157`、`test-import.js` [7] |
+| 6 | `多表选表还没实现（sheetChoices 不存在）` | 交互已改为自动多表分派：同类型档案表自动合并并提示表名/行数；异类型/缺学号/空表显式列出表名、行数、原因；不再有手动选表步骤 | `shared/workstation.html:11674-11923`（`parseImportWorkbook` / `processImportWorkbook`）、`:10968-11025`（`importSheetsCard`）；`test-import.js` [9] |
+| 7 | `家庭电话 → 归一到「家长电话」` | 现行 `家庭电话` 与 `家长电话` 是两个独立字段（各自单独落位）；别名只把 `母亲电话/母亲手机/监护人电话/家长联系方式/第二联系人电话` 归到家庭电话、`父亲电话/父亲手机` 归到家长电话 | `shared/workstation.html:6589-6615`（`FIELD_ALIASES`）；`test-import.js:491` 起 [10] |
+| 8 | `床位号 → 归一到「床位」` | 现行方向相反：`床位 → 床位号`，规范字段为 `床位号`（学校学籍表 44 列口径） | `shared/workstation.html:6596`、`FIELD_GROUPS` 住宿组；`test-import.js` [10] |
+| 9 | `原有叫法不受影响`（断言 `normalizeKey('床位') === '床位'`） | `normalizeKey('床位') === '床位号'`；`normalizeKey('床位号') === '床位号'` | `shared/workstation.html:6596`、`:6640-6668`（`normalizeKey`） |
+| 10 | `★ 家长电话为空 → 用家庭电话补上（互补，不是丢弃）` | 不做跨字段互补：`家长电话` 为空保持为空，`家庭电话` 单独写入；两键并存，不丢值 | `shared/workstation.html:6589-6615` + `normalizeRow` `:6684`；`test-import.js` [10] 2026801 断言 |
+| 11 | `★ 合并成一个内部字段，不会同时留两个键` | 现行保留 `家庭电话`、`家长电话` 两个键（2026803 两列都有时各自保留 `139-333` / `0273-333`） | `shared/workstation.html:6589-6615`；`test-import.js` [10] |
+| 12 | `★ 床位为空 → 用床位号补上` | `床位` 与 `床位号` 同归一到 `床位号` 后按同行冲突「取非空」：2026801 的 `床位号=01`，不再存在 `床位` 键 | `shared/workstation.html:6596`、`:6684-6694`（`normalizeRow` 冲突取非空） |
+| 13 | `★ 床位号为空 → 用床位` | 同上归一化：2026802 的 `床位=02床` 落入 `床位号=02床` | `shared/workstation.html:6596`、`:6684` |
+| 14 | `两列都有 → 取靠前的`（旧版期待 `床位=03床`） | 两列归一到同一字段 `床位号` 后，先出现的非空值胜出：2026803 `床位号=03床`（值为 `04` 的规范列不覆盖已有非空） | `shared/workstation.html:6684-6694`；`test-import.js` [10] |
+| 15 | `床位号 不再是独立字段`（旧版床位列在 `床位号`，期待 `床位号` 为空） | 现行相反：`床位号` 是规范字段，优先读取；`dormParts` 先读 `床位号`、缺失时回退旧键 `床位` 兼容历史数据 | `shared/workstation.html:9337-9340`（`dormParts`）、`:6573-6583`（`FIELD_GROUPS`）；`test-import.js` [10] `dormParts` 断言 |
+
+### 4.2 本轮验证（提交前在仓库根复跑）
 
 | 检查 | 结果 | 退出码 |
 |---|---|---|
 | `node scripts/sync/build-desktop.js` | 原型 2842.7 KB → 桌面 2913.1 KB，注入适配层与手机同步层 | 0 |
-| `node scripts/test/check-syntax.js shared/workstation.html` | 8 个 script 块全部语法通过 | 0 |
+| `node scripts/test/check-syntax.js shared/workstation.html` | 8/8 script 块语法通过，按钮类名均有定义 | 0 |
 | `node scripts/test/test-desktop.js apps/desktop/src/index.html` | 28/28 项通过 | 0 |
-| `node scripts/test/test-award-filter.js shared/workstation.html` | 全部通过 | 0 |
-| `node scripts/test/test-multisort.js shared/workstation.html` | 全部通过 | 0 |
-| `node scripts/test/test-delete-backup.js shared/workstation.html` | 全部断言通过 | 0 |
-| `node scripts/test/test-library.js shared/workstation.html` | 全部通过 | 0 |
-| `node scripts/test/test-v196.js shared/workstation.html` | 全部通过 | 0 |
-| `node scripts/test/test-week-calib.js shared/workstation.html` | 通过 38 / 失败 0 | 0 |
-| `node scripts/test/test-import.js shared/workstation.html` | **全部通过**（第三轮前为 16 项失败） | 0 |
-| `node .verify/verify-checkbox-scroll.mjs` | 26/26 通过（勾选不跳顶回归网） | 0 |
+| `node scripts/test/test-award-filter.js shared/workstation.html` | 42 ✓ / 0 ✗，全部通过 | 0 |
+| `node scripts/test/test-multisort.js shared/workstation.html` | 41 ✓ / 0 ✗，全部通过 | 0 |
+| `node scripts/test/test-delete-backup.js shared/workstation.html` | 32 ✓ / 0 ✗，全部断言通过 | 0 |
+| `node scripts/test/test-library.js shared/workstation.html` | 132 ✓ / 0 ✗，全部通过 | 0 |
+| `node scripts/test/test-v196.js shared/workstation.html` | 315 ✓ / 0 ✗，全部通过 | 0 |
+| `node scripts/test/test-week-calib.js shared/workstation.html` | 38 ✓ / 0 ✗（通过 38 / 失败 0） | 0 |
+| `node scripts/test/test-import.js shared/workstation.html` | **165 ✓ / 0 ✗，全部通过**（第三轮基线 16 项失败） | 0 |
+| `node scripts/test/sortcheck.mjs` | 22/22 通过 | 0 |
+| `node .verify/verify-checkbox-scroll.mjs` | 26/26 通过（勾选不跳顶回归网，控制台无报错） | 0 |
+| `python scripts/test/read-xlsx.py --selftest` | 41 ✓ / 0 ✗，全部通过（含哨兵清单 JS/Python 一致性） | 0 |
+| `node .verify/verify-round4-import.mjs`（无头 Edge） | 33/33 通过（哨兵表 / 双表合并 / 含未导入表；6 张截图） | 0 |
 
-无任何测试由通过转失败；上一轮的勾选修复与 5 项缺陷修复仍由 `test-v196.js`、勾选验证脚本与无头 Edge 用例守着。
-
+无任何测试由通过转失败；上一轮的勾选修复与 5 项缺陷修复仍由 `test-v196.js`、勾选验证脚本与无头 Edge 用例守着。日志在 `.verify/testlogs-r4-final/`（被 gitignore，不进提交）。
 ### 4.3 重新打包与替换提醒
 
 - 版本号按用户要求**仍为 2.8.4**，未递增。`release/` 下三件套于 2026-12-20 16:53 重新构建并替换：绿色版 9,756,672 字节、NSIS 安装程序 4,920,221 字节、单位部署 MSI 6,266,880 字节。
@@ -58,8 +126,9 @@
 
 ### 4.4 提交与合并
 
-- 本轮第三笔提交：`shared/workstation.html`、`scripts/test/test-import.js`、`scripts/test/read-xlsx.py`、本说明文件。提交信息：`fix(workstation): 清洗导入空值哨兵并合并同类型多表，import 测试转绿`。
-- 合并方式：主目录 `main` 由 `1b16d66` 快进合并到本提交，并推送至 `origin/main`（未强推、未重写历史）。
+- 本轮第三笔提交：`77de1fa1ec065e5ec9914d5bd2a0d6586ff6a359`（`fix(workstation): 清洗导入空值哨兵并合并同类型多表，import 测试转绿`），内容：`shared/workstation.html`、`scripts/test/test-import.js`、`scripts/test/read-xlsx.py`、本说明文件。
+- 合并方式：主目录 `main` 由 `1b16d66` 快进合并到 `77de1fa`，并推送至 `origin/main`（未强推、未重写历史）。
+- 说明补全：`77de1fa` 之后工作树追加一个仅修改本文件的文档补全提交（补齐 4.1.1–4.1.4 的哨兵清单、多表策略、新增用例与 15 项旧断言逐条对照，以及终检计数）；不改产品代码，未推送、未合并回主目录。
 
 ### 4.5 回退方法
 
