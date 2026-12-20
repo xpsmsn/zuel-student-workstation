@@ -36,6 +36,8 @@ scripts/archive/
 release/*.exe
 release/*.msi
 release/*.dmg
+# 哈希清单随 Release 附件分发，不入库
+release/SHA256SUMS.txt
 dist/
 testdir/
 

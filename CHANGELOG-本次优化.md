@@ -8,33 +8,60 @@
 
 ---
 
-## 第七轮（最新）：重新构建并重新签名 2.8.5 产物，发布 GitHub Release v2.8.5
+## 第七轮（最新）：重新构建并重新签名 2.8.5 产物，补齐 GitHub Release 附件
+
+> 本轮按用户要求「重新打包，并把更新上传到 GitHub」执行；版本号**不变，仍为 2.8.5**（未递增）。
+> 执行顺序：重新构建 → 归位产物 → 重新签名 → 校验 → 上传 GitHub。本章节数据为 2026-12-20 23:07–23:10 实际执行结果。
 
 ### 7.1 重新构建与归位
 
-- `npm --prefix apps/desktop run build`：Rust release 编译成功（约 1m53s），产出 WiX MSI（candle/light）与 NSIS setup；exit 0。
-- `python scripts/pack/pack-release.py`：把构建产物归位为 `release/` 下三件套，并输出 GitHub Release 用的**英文附件名**映射；exit 0。
-- 注意：重新构建出的二进制是**未签名**的，必须重签后才能分发（见 7.2）。
+- **依赖确认**：`apps/desktop/node_modules` 已存在；`npm --prefix apps/desktop install --no-audit --no-fund` → `up to date in 736ms`，exit 0。
+- **重新构建**：`npm --prefix apps/desktop run build`（sync-version + build-desktop + tauri build），exit 0；Rust release 编译耗时 **3m25s**，产出：
+  - `target/release/zuel-student-workstation.exe`（绿色版源）
+  - `target/release/bundle/nsis/ZUEL 辅导员工作台_2.8.5_x64-setup.exe`
+  - `target/release/bundle/msi/ZUEL 辅导员工作台_2.8.5_x64_zh-CN.msi`
+  构建日志：`.verify/testlogs-r7/npm-build-r7.log`（gitignore）。
+- **归位**：`python scripts/pack/pack-release.py`，exit 0 → `release/` 下 2.8.5 三件套（新构建二进制为**未签名**，重签前实测 `Get-AuthenticodeSignature` = `NotSigned`），并输出 GitHub Release 英文附件名映射。
+- **安装说明与启动脚本核对**（文件名不变）：
+  - `release/install-notes.txt`：标题与全部文件名均为 `v2.8.5`，无 2.8.4 残留（“包含 2.8.4 的全部修复与改进”为有意说明）；签名状态描述为“校内自签已签名”。
+  - `release/启动工作台.bat`：保持 GBK 编码，第 3 行 `start "" "ZUEL 辅导员工作台-v2.8.5-绿色版.exe"`，无 2.8.4 残留。
+- **`release/SHA256SUMS.txt`**（本轮新生成，1231 字节，UTF-8 无 BOM）：标准 `sha256sum` 格式（`<hash>  <文件名>`，两个空格），含 5 个文件（三件套 + 根证书 + install-notes.txt）与中英文校验命令注释。校验命令：
+  - Git Bash / Linux：`cd release && sha256sum -c SHA256SUMS.txt`
+  - PowerShell（忽略 `#` 注释行）：`Get-Content release\SHA256SUMS.txt | Where-Object { $_ -notmatch "^(#|$)" } | ForEach-Object { $h,$n = $_ -split "\s+",2; $a=(Get-FileHash -LiteralPath (Join-Path release $n.Trim()) -Algorithm SHA256).Hash; if ($a -eq $h.Trim()) { "OK  $n" } else { "BAD $n" } }`
+- `release/ZUEL-Student-Workstation-Internal-Root-CA.cer`（2150 字节）仍在位，随本轮上传。
 
-### 7.2 重新签名（校内自签 CA）
+### 7.2 重新签名（校内自签 CA）与核验输出
 
-- 用 `scripts/pack/sign-release.ps1` 的 PFX 分支（`SIGN_CERT_PFX` + `SIGN_CERT_PASSWORD`，RFC3161 时间戳 `http://timestamp.digicert.com`）对三件套重签；exit 0。
-- 主对话独立用 `Get-AuthenticodeSignature` 复核：三份均为 **`Valid`**，签名者 `CN=ZUEL 辅导员工作台, O=中南财经政法大学`，证书指纹 `A433EEF610D218C2CEB6D530B0D217E54DD55252`（叶子证书有效期至 2028-12-20），时间戳为 DigiCert SHA256 RSA4096（有效至 2037-11-05）。
-- **私钥与口令全程只存在于被 `.gitignore` 忽略的 `.signing/`，本轮上传与提交均未包含任何 PFX、口令或 `cert-info.json`。**
+- 用 `.signing/sign-2.8.5-internal.ps1`（即 `scripts/pack/sign-release.ps1` 的 **PFX 分支**：`SIGN_CERT_PFX` + `SIGN_CERT_PASSWORD` + `SIGN_TIMESTAMP_URL=http://timestamp.digicert.com`；`/fd sha256`、`/tr`、`/td sha256`）对三件套重签；exit 0。
+- 签名前实测三件套为 `NotSigned`；签名后逐个 `Get-AuthenticodeSignature` 核验（本机 `Cert:\CurrentUser\Root` 已含根证书公钥，故为 `Valid`）：
 
-| 产物（GitHub 附件名） | 字节 | SHA256 | 签名 |
-|---|---:|---|---|
-| `ZUEL-StudentWorkstation-v2.8.5-Portable.exe` | 9,765,176 | `8042690cf59e31a9bef0583e601957baefa76cbe53f0ae84cf957e2bebc6b72a` | Valid |
-| `ZUEL-StudentWorkstation-v2.8.5-Setup.exe` | 4,928,208 | `e0e6d7e4370f09dcfa128abb9864ea91e7418140590c0773c51cd77fefb9996a` | Valid |
-| `ZUEL-StudentWorkstation-v2.8.5-Deploy.msi` | 6,279,168 | `3e112e07e8249c0852dcb822ece6a9617bd13d42ee4ce51196025786208820e0` | Valid |
+| 产物 | 字节数 | SHA256 | 状态 | 签名者主体 | 签名者指纹 | 时间戳 |
+|---|---:|---|---|---|---|---|
+| `ZUEL 辅导员工作台-v2.8.5-绿色版.exe` | 9,765,176 | `99784818B5F191F09BCB3C930B402B8F6B2D0AC079C8CDFDE814206DA6F947D5` | **Valid** | `CN=ZUEL 辅导员工作台, O=中南财经政法大学` | `A433EEF610D218C2CEB6D530B0D217E54DD55252` | DigiCert RFC3161（`51D9ABDA034973D84F4266ACA48248E6B369C439`，至 2037-11-05） |
+| `ZUEL 辅导员工作台-v2.8.5-安装程序.exe` | 4,928,416 | `9FCF9AC68832AD5180F6411C9F0750EDAD2A668B55C5F156E8477F8457392F67` | **Valid** | 同上 | 同上 | 同上 |
+| `ZUEL 辅导员工作台-v2.8.5-单位部署.msi` | 6,279,168 | `FF59D4B91431F959B1FB891BCCDE4C2B33E30163677B193A54000A698EFAE0CF` | **Valid** | 同上 | 同上 | 同上 |
+
+原始字段（三份均同）：`STATUS_MESSAGE=已验证签名。`、`SIGNER_ISSUER=CN=ZUEL Student Workstation Internal Root CA, O=中南财经政法大学, O=中南财经政法大学信息安全管理中心`、`SIGNER_NOTAFTER=2028-12-20 20:38:08`、`TIMESTAMP_SUBJECT=CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O="DigiCert, Inc.", C=US`。
+
+- GitHub Release 附件采用英文名（GitHub 不支持中文附件名），与上表本地文件一一对应；`SHA256SUMS.txt` 内为中文本地文件名，下载后改名即可。
+- **私钥与口令全程只存在于被 `.gitignore` 忽略的 `.signing/`，本轮上传与提交均未包含任何 PFX、口令或 `cert-info.json`**（提交前用 `git status` / `git diff --cached --name-only` 复核，上传后用 `gh release view v2.8.5 --json assets` 复核）。
+- 说明：本轮是**重新构建后的第二次重签**，哈希与第六轮记录（如绿色版 `79F78711...`）不同属预期——**同名 2.8.5 包内容又变了一次，请以本轮 SHA256SUMS.txt 为准**。
 
 ### 7.3 GitHub Release
 
-- 仓库 `xpsmsn/zuel-student-workstation`（PUBLIC）；既有 release 最新为 `v2.8.3`，本轮**新建 `v2.8.5`**；未删除或改写既有 release 与 tag，未 force push。
-- 附件清单（7 项）：三个安装包 + `ZUEL-StudentWorkstation-Template.xlsx`（导入模板）+ `install-notes.txt` + `ZUEL-StudentWorkstation-Internal-Root-CA.cer`（校内根证书公钥，供信办部署）+ `SHA256SUMS.txt`（哈希校验清单）。
-- 下载后按 release 正文里的对照表改成中文文件名即可（GitHub 附件不支持中文名）。
+- `gh` CLI 2.102.0 可用且已认证（账号 `xpsmsn`，token scopes 含 `repo`）；`gh release list` 显示既有最新 release 为 `v2.8.3`，**v2.8.5 此前不存在** → 本轮**新建 `v2.8.5`**（tag 指向本轮第七笔提交所在的 origin/main），未删除或改写既有 release 与 tag，未 force push。
+- 附件清单（6 项，GitHub 附件名用英文，GitHub 不支持中文附件名）：
+  1. `ZUEL-StudentWorkstation-v2.8.5-Portable.exe`（绿色版）
+  2. `ZUEL-StudentWorkstation-v2.8.5-Setup.exe`（NSIS 安装程序）
+  3. `ZUEL-StudentWorkstation-v2.8.5-Deploy.msi`（单位部署）
+  4. `install-notes.txt`（安装说明）
+  5. `ZUEL-Student-Workstation-Internal-Root-CA.cer`（校内根证书 = 公钥，供信办部署，可上传）
+  6. `SHA256SUMS.txt`（哈希校验清单，内含中文本地文件名与校验命令）
+- **绝不上传**：`.signing/` 下的 `zuel-workstation-root-ca.pfx`、`zuel-workstation-codesign.pfx`、`*-password.txt`、`cert-info.json` 及任何私钥/口令；上传前后均用 `git status`、`git ls-files`、`gh release view v2.8.5 --json assets` 复核。
+- 代码 push：第七笔提交推送到 `origin/main`（不 force push、不重写历史、不删除既有 tag/release）。
+- Release 链接与最终附件列表见 7.6「发布结果」（执行后回填）。
 
-### 7.4 回归验证（主对话在重新构建后复跑，全部 exit 0）
+### 7.4 回归验证（2026-12-20 重签后复跑，全部 exit 0）
 
 | 检查 | 结果 | 退出码 |
 |---|---|---:|
