@@ -58,8 +58,29 @@
   5. `ZUEL-Student-Workstation-Internal-Root-CA.cer`（校内根证书 = 公钥，供信办部署，可上传）
   6. `SHA256SUMS.txt`（哈希校验清单，内含中文本地文件名与校验命令）
 - **绝不上传**：`.signing/` 下的 `zuel-workstation-root-ca.pfx`、`zuel-workstation-codesign.pfx`、`*-password.txt`、`cert-info.json` 及任何私钥/口令；上传前后均用 `git status`、`git ls-files`、`gh release view v2.8.5 --json assets` 复核。
-- 代码 push：第七笔提交推送到 `origin/main`（不 force push、不重写历史、不删除既有 tag/release）。
-- Release 链接与最终附件列表见 7.6「发布结果」（执行后回填）。
+- 代码 push：第七笔提交 `a447b07` 已推送到 `origin/main`（不 force push、不重写历史、不删除既有 tag/release）。
+
+**发布结果（2026-12-20 23:15–23:20 实际执行）**
+
+- Release 已存在（23:07 由本轮流程先前步骤创建，`gh release create` 报 “a release with the same tag name already exists”），按约定**未删除重建**，改用 `gh release upload --clobber` 覆盖附件 + `gh release edit` 更新标题与说明。
+- **链接**：https://github.com/xpsmsn/zuel-student-workstation/releases/tag/v2.8.5
+- 标题：`ZUEL 辅导员工作台 v2.8.5`；`isDraft=false`；tag `v2.8.5` 指向 `c285899`（本轮产物由该提交对应的源码构建——`a447b07` 只改了 `.gitignore` 与本说明，不含产品代码）。
+- 最终附件（7 项；前 6 项为任务要求清单，第 7 项为先前流程已上传的导入模板，非敏感、保留）：
+
+| 附件（GitHub 名） | 字节数 | 与本地 SHA256 比对 |
+|---|---:|---|
+| `ZUEL-StudentWorkstation-v2.8.5-Portable.exe` | 9,765,176 | ✅ 一致（`99784818…947d5`） |
+| `ZUEL-StudentWorkstation-v2.8.5-Setup.exe` | 4,928,416 | ✅ 一致（`9fcf9ac6…392f67`） |
+| `ZUEL-StudentWorkstation-v2.8.5-Deploy.msi` | 6,279,168 | ✅ 一致（`ff59d4b9…ae0cf`） |
+| `install-notes.txt` | 2,568 | ✅ 一致 |
+| `ZUEL-Student-Workstation-Internal-Root-CA.cer` | 2,150 | ✅ 一致（`fa9f1914…68852`，仅公钥） |
+| `SHA256SUMS.txt` | 1,231 | ✅ 一致 |
+| `ZUEL-StudentWorkstation-Template.xlsx` | 18,424 | 先前流程上传的空白导入模板（非本轮产物，非敏感） |
+
+- **远端复核方式**：`gh release download v2.8.5` 全量下载后逐个 `Get-FileHash -Algorithm SHA256` 与本地比对，全部 `MATCH=True`（资产 CDN 需经本机代理 `127.0.0.1:7890` 才能下载，直连 TLS handshake timeout）。
+- **敏感复核**：`gh release view v2.8.5 --json assets` 输出中无 `.pfx` / `.p12` / `.key` / `.pem` / `password` / `cert-info` 任何条目；上传目录 `SensitiveCount=0`；`git ls-files` 无证书/私钥/口令文件。
+- 附件名用英文（GitHub 不支持中文附件名），与本地中文文件名的对应关系写在 release 正文的对照表中；`SHA256SUMS.txt` 内为中文本地文件名。
+- 过程修正：上传时根证书出现重复条目（新旧两份，内容相同），已用 REST API 删除其中一份，最终根证书资产唯一（远端哈希与本地一致）。
 
 ### 7.4 回归验证（2026-12-20 重签后复跑，全部 exit 0）
 
