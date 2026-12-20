@@ -2,13 +2,73 @@
 
 - 工作目录：`D:\Develop\Counselorworkstation\.worktrees\feat-auto-20261220-3e012254`
 - 分支：`feat/auto-20261220-3e012254`（基线 commit `65dc76a`，与 `main` 同点）
-- 交付状态：前五轮提交（`9c25b98`、`1b16d66`、`77de1fa`、`b8b5a7f`、`e774529`）已完成；第六轮（最新）为本文件所在新增本地提交（仅脚本与文档；未 push、未合并回主目录、未建 PR）
-- 版本号：**`2.8.5`**（唯一来源 `apps/desktop/package.json`；第五轮按用户明确指定由 `2.8.4` 升至 `2.8.5`；第六轮保持 2.8.5 不变，仅校内自签重签三件套；后续版本号仍由用户指定，不自行递增）
-- 说明：本文件记录六轮工作——**第六轮（最新，紧随此标题）**、第五轮、第四轮、第三轮、第二轮、第一轮；历史章节保留当时原文，其中未提交/待拍板事项已由后续轮次收口。
+- 交付状态：前六轮提交（`9c25b98`、`1b16d66`、`77de1fa`、`b8b5a7f`、`e774529`、`63815a0`）均已快进合并回 `main` 并推送到 `origin/main`；第七轮（最新）为本文件所在提交，随后合并推送，并新建 GitHub Release `v2.8.5`
+- 版本号：**`2.8.5`**（唯一来源 `apps/desktop/package.json`；第五轮按用户明确指定由 `2.8.4` 升至 `2.8.5`；第六、七轮保持 2.8.5 不变，仅重建产物、校内自签重签与发布；后续版本号仍由用户指定，不自行递增）
+- 说明：本文件记录七轮工作——**第七轮（最新，紧随此标题）**、第六轮、第五轮、第四轮、第三轮、第二轮、第一轮；历史章节保留当时原文，其中未提交/待拍板事项已由后续轮次收口。
 
 ---
 
-## 第六轮（最新）：建立校内自签代码签名体系与根证书部署材料
+## 第七轮（最新）：重新构建并重新签名 2.8.5 产物，发布 GitHub Release v2.8.5
+
+### 7.1 重新构建与归位
+
+- `npm --prefix apps/desktop run build`：Rust release 编译成功（约 1m53s），产出 WiX MSI（candle/light）与 NSIS setup；exit 0。
+- `python scripts/pack/pack-release.py`：把构建产物归位为 `release/` 下三件套，并输出 GitHub Release 用的**英文附件名**映射；exit 0。
+- 注意：重新构建出的二进制是**未签名**的，必须重签后才能分发（见 7.2）。
+
+### 7.2 重新签名（校内自签 CA）
+
+- 用 `scripts/pack/sign-release.ps1` 的 PFX 分支（`SIGN_CERT_PFX` + `SIGN_CERT_PASSWORD`，RFC3161 时间戳 `http://timestamp.digicert.com`）对三件套重签；exit 0。
+- 主对话独立用 `Get-AuthenticodeSignature` 复核：三份均为 **`Valid`**，签名者 `CN=ZUEL 辅导员工作台, O=中南财经政法大学`，证书指纹 `A433EEF610D218C2CEB6D530B0D217E54DD55252`（叶子证书有效期至 2028-12-20），时间戳为 DigiCert SHA256 RSA4096（有效至 2037-11-05）。
+- **私钥与口令全程只存在于被 `.gitignore` 忽略的 `.signing/`，本轮上传与提交均未包含任何 PFX、口令或 `cert-info.json`。**
+
+| 产物（GitHub 附件名） | 字节 | SHA256 | 签名 |
+|---|---:|---|---|
+| `ZUEL-StudentWorkstation-v2.8.5-Portable.exe` | 9,765,176 | `8042690cf59e31a9bef0583e601957baefa76cbe53f0ae84cf957e2bebc6b72a` | Valid |
+| `ZUEL-StudentWorkstation-v2.8.5-Setup.exe` | 4,928,208 | `e0e6d7e4370f09dcfa128abb9864ea91e7418140590c0773c51cd77fefb9996a` | Valid |
+| `ZUEL-StudentWorkstation-v2.8.5-Deploy.msi` | 6,279,168 | `3e112e07e8249c0852dcb822ece6a9617bd13d42ee4ce51196025786208820e0` | Valid |
+
+### 7.3 GitHub Release
+
+- 仓库 `xpsmsn/zuel-student-workstation`（PUBLIC）；既有 release 最新为 `v2.8.3`，本轮**新建 `v2.8.5`**；未删除或改写既有 release 与 tag，未 force push。
+- 附件清单（7 项）：三个安装包 + `ZUEL-StudentWorkstation-Template.xlsx`（导入模板）+ `install-notes.txt` + `ZUEL-StudentWorkstation-Internal-Root-CA.cer`（校内根证书公钥，供信办部署）+ `SHA256SUMS.txt`（哈希校验清单）。
+- 下载后按 release 正文里的对照表改成中文文件名即可（GitHub 附件不支持中文名）。
+
+### 7.4 回归验证（主对话在重新构建后复跑，全部 exit 0）
+
+| 检查 | 结果 | 退出码 |
+|---|---|---:|
+| `node scripts/sync/build-desktop.js` | 原型 2842.7 KB → 桌面 2913.1 KB | 0 |
+| `node scripts/test/check-syntax.js shared/workstation.html` | 8 个 script 块通过 | 0 |
+| `node scripts/test/test-desktop.js apps/desktop/src/index.html` | 28/28 | 0 |
+| `node scripts/test/test-award-filter.js shared/workstation.html` | 全部通过 | 0 |
+| `node scripts/test/test-multisort.js shared/workstation.html` | 全部通过 | 0 |
+| `node scripts/test/test-delete-backup.js shared/workstation.html` | 全部断言通过 | 0 |
+| `node scripts/test/test-library.js shared/workstation.html` | 全部通过 | 0 |
+| `node scripts/test/test-v196.js shared/workstation.html` | 全部通过 | 0 |
+| `node scripts/test/test-week-calib.js shared/workstation.html` | 通过 38 / 失败 0 | 0 |
+| `node scripts/test/test-import.js shared/workstation.html` | 全部通过 | 0 |
+| `node scripts/test/sortcheck.mjs` | 22/22 | 0 |
+
+本轮**未改动产品代码与版本号**，仅重新构建、重新签名与发布。
+
+### 7.5 回退方法
+
+```powershell
+# 撤掉本轮（回到第六轮 63815a0）
+git reset --hard 63815a06a22e628230d81cdb2d3f94c0fde1c699
+# 重新构建产物（未签名前的原始二进制）
+npm --prefix apps/desktop run build
+python scripts/pack/pack-release.py
+# 如需撤销本次发布的 release（会丢失附件下载入口，谨慎执行）
+gh release delete v2.8.5 --yes
+```
+
+> ⚠️ 根 CA 私钥与口令的**离线备份提醒依然有效**：`.signing/` 不能作为唯一备份，丢失将无法再签发新证书，也无法给新机器做受信任分发。
+
+---
+
+## 第六轮：建立校内自签代码签名体系与根证书部署材料
 
 > 本轮按用户拍板「走自签 + 校内推根证书（零成本）」实施；不改产品代码、不改版本号（仍 2.8.5）。
 > 第五轮记录的是当时「未签名」状态；本轮已用内部根 CA 签发的代码签名证书重新签名 release/ 下三件套（**同名包替换之前那份未签名的 2.8.5**）。
