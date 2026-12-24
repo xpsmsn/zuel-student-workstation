@@ -5,7 +5,7 @@
 | 代码 | `apps/android-webview/`（免 Gradle 轻量壳）+ `shared/workstation.html` + `assets/mobile/` 移动界面层 |
 | 构建 | `cd apps/android-webview && bash build.sh`（aapt2 + javac + d8 + apksigner） |
 | 产物 | `鹿晓南工作台-Android-WebView.apk`（约 1.7 MB，不含任何 `.so`） |
-| 发布 | GitHub Release 附件（v2.4.11） |
+| 发布 | GitHub Release 附件（v2.4.12，与桌面版同一 Release 一起发） |
 | 现状 | **debug 签名**，覆盖安装前必须先卸载旧版 |
 
 ## 为什么不用 ArkUI-X

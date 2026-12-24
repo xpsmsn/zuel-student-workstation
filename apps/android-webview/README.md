@@ -18,7 +18,7 @@ ArkUI-X 的 iOS/安卓包里唯一的大件是引擎 `libarkui_android.so`：**1
 ## 目录
 
 ```
-AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.4.11/2004011）
+AndroidManifest.xml                     清单（包名 com.luxiaonan.counselorworkstation，2.4.12/2004012）
 assets/bridge.js                        注入到页面头部的桥：补出 __TAURI__.core.invoke、接管 <a download>
 assets/shell-ux.js                      壳层交互层：分层返回、导出结果条、忙碌遮罩、数据降级提示
 assets/mobile/mb.css                   移动端设计系统（四档圆角、七档字阶、三套主题，全部挂在 html.mb 下）
@@ -142,6 +142,13 @@ ANDROID_HOME=D:/Android/sdk JAVA_HOME=D:/Develop/jdk-17 bash build.sh
 修掉的两个坑：① 弹层 `z-index 201` 盖在全屏页 `150` 上面，点学生后不关弹层就是「点了没反应」；② 搜索框每次输入都重建，中文输入法被打断、光标跳末尾——现在只重画列表体。
 
 **宿舍页的两处改动**：按楼栋分组（只有一栋时不分组），组标题右侧「只看这栋」；床位从横排四个改 2×2 网格——横排只能塞下两个字，读起来像另一门语言。
+
+**2.4.12 困难认定：筛选 + 卡片标签**
+
+- 筛选面板新增「困难认定」（特别困难 / 一般困难 / 未填写），值来自导入的困难生申请信息。
+- 学生卡片显示「特别困难」（琥珀色）/「一般困难」（中性色）标签；详情页「困难认定」分组自动出现。
+- 与桌面版 v2.8.6 同步：拖拽导入修复、学号清洗、困难认定字段只按学号更新现有学生，随同一份 HTML 进入 APK。
+- versionCode 2004011 → 2004012，versionName 2.4.11 → 2.4.12。
 
 **2.4.11 数据总览：修横向溢出、筛选折叠、图表横滑**
 

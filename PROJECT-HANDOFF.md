@@ -62,6 +62,10 @@ Counselorworkstation/
   `test-multisort` / `test-delete-backup` / `test-desktop` 全通过；真实数据 + 真实模板端到端核验通过。
 - 产物：`release/ZUEL 辅导员工作台-v2.8.6-{绿色版.exe,安装程序.exe,单位部署.msi}`，**未签名**（本机无
   `.signing/` 证书材料）；需要时用 `scripts/pack/sign-release.ps1` 补签。
+- **安卓联动**：APK 升到 2.4.12 / 2004012，随同一 Release 发布；手机侧补「困难认定」筛选与卡片标签，
+  三项修复随共用 HTML 自动进入 APK；回退了 12-23 未提交的「删完批次自动回填演示数据」。
+- **发布脚本**：`scripts/pack/publish-release.py` 改为自拼 Release 正文（简介 + 本版内容 + 附件对照表 +
+  校验），自动生成并上传 `SHA256SUMS.txt`，令牌优先取 `GH_TOKEN` / `gh auth token`。
 
 ### 2026-12-20：v2.8.4 → v2.8.5（勾选修复、演示数据脱敏、导入清洗/多表合并、签名准备）
 

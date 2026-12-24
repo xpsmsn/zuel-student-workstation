@@ -1010,6 +1010,9 @@
   var FILTER_FIELDS = [
     { k: '性别', label: '性别', fixed: ['男', '女'] },
     { k: '政治面貌', label: '政治面貌', from: '政治面貌', empty: true },
+    /* 2026-12-24：困难认定（与桌面端同一套字段）。手机上查人常常是「这批特别困难的都有谁」，
+       所以把困难等级放进筛选；值来自导入的困难生申请信息，没导入过就整组不出现。 */
+    { k: '困难等级', label: '困难认定', from: '困难等级', empty: true },
     { k: '宿舍', label: '宿舍', dorm: true },
     { k: '关注标签', label: '关注标签', tags: true }
   ];
@@ -2679,6 +2682,11 @@
     var fail = 0;
     try { fail = g ? (window.gNum(g, '不及格门数') || 0) : 0; } catch (e) {}
     if (fail > 0) out.push(['red', '挂 ' + fail + ' 门']);
+    /* 2026-12-24：困难认定等级（特别困难要一眼看见；一般困难用中性色，不抢戏）。
+       标签只放「要不要管」的结论，其余原始值在详情页的「困难认定」分组里。 */
+    var hd = str(s['困难等级']);
+    if (hd === '特别困难') out.push(['amber', '特别困难']);
+    else if (hd === '一般困难') out.push(['', '一般困难']);
     try { if (window.hasFocus && window.hasFocus(s)) out.push(['amber', '重点关注']); } catch (e) {}
     if (str(s['班委'])) out.push(['acc', str(s['班委'])]);
     if (str(s['挂科情况'])) out.push(['red', '有挂科记录']);
