@@ -514,7 +514,8 @@ ok(mHint.indexOf('备注') >= 0 && mHint.indexOf('不会被删除') >= 0, '旧�
 
   /* ════════ [14] 字段分组与别名（v2.8.0 学籍表口径） ════════ */
   console.log('\n[14] 字段分组与别名（v2.8.0）');
-  eq(R('FIELD_GROUPS.map(g=>g.name).join(",")'), '基本信息,联系方式,住宿,学籍与培养,家庭与户籍,在校表现,其他信息,辅导员备注', '★ 详情页按 8 组归类展示');
+  /* 2026-12-24：新增「困难认定」分组（困难等级 / 家庭突发情况 / 其他情况）→ 9 组 */
+  eq(R('FIELD_GROUPS.map(g=>g.name).join(",")'), '基本信息,联系方式,住宿,学籍与培养,家庭与户籍,困难认定,在校表现,其他信息,辅导员备注', '★ 详情页按 9 组归类展示（新增困难认定组）');
   const allGroupKeys = R('FIELD_GROUPS.reduce((a,g)=>a.concat(g.keys),[])');
   ['家长电话','家庭电话','宿舍楼','房间号','床位号','学籍状态','管理老师','预计毕业年份','入学前户口性质'].forEach(k =>
     ok(allGroupKeys.indexOf(k) >= 0, '新列有固定分组：' + k));
@@ -540,7 +541,7 @@ ok(mHint.indexOf('备注') >= 0 && mHint.indexOf('不会被删除') >= 0, '旧�
   /* ════════ [15] 筛选池 / 预设 / 侧栏降级 / 列可用性 ════════ */
   console.log('\n[15] 筛选池 / 预设 / 侧栏降级 / 列可用性');
   eq(R('FILTER_FIELDS.map(f=>f.key).join(",")'), '班级,性别,专业,政治面貌,民族,生源地,宿舍,室友,班委,挂科情况,毕业学校,院系', '★ 常用筛选字段固定 12 项');
-  eq(R('PRESETS.map(p=>p.id).join(",")'), 'all,focus,tagged,fail,lowgpa,noscore,noremark,hasremark,party,cadre', '★ 预设视图 10 项');
+  eq(R('PRESETS.map(p=>p.id).join(",")'), 'all,focus,tagged,fail,lowgpa,noscore,noremark,hasremark,party,cadre,hardship', '★ 预设视图 11 项（新增困难认定学生）');
   ok(R("typeof presetById('xjabnormal') === 'undefined' && typeof presetById('followdue') === 'undefined' && typeof presetById('second') === 'undefined'"), '旧版不存在的预设不再登记');
   R("S.batches=[]; S.activeBatchId=null; S.students=[]; S.grades=[]; S.awardRows=[]; S.batches.push(makeBatch('预设测试','demo',[],'t.xlsx',[])); attachBatch(S.batches[0].id); setStudents([{'学号':'2026601','姓名':'预设甲','班级':'英语2401','政治面貌':'共青团员','挂科情况':'1'},{'学号':'2026602','姓名':'预设乙','班级':'英语2401','备注（保密）':'已谈'},{'学号':'2026603','姓名':'预设丙','班级':'英语2402','政治面貌':'群众','班委':'班长'}]); setGrades([]); invalidateGradeMap(); S.filters={}; S.classFilter='all'; S._search=''; S.quickView='all'; S.listCols=null;");
   ok(R("presetAvailable(presetById('fail'))") === false, '未导成绩：「有不及格」不可用');
@@ -567,7 +568,7 @@ ok(mHint.indexOf('备注') >= 0 && mHint.indexOf('不会被删除') >= 0, '旧�
   eq(R("presetById('fail').fn(S.students).length"), 1, '有不及格预设筛出 1 人');
   eq(R("presetById('lowgpa').fn(S.students).length"), 1, '绩点偏低预设筛出 1 人');
   eq(R("presetById('noscore').fn(S.students).length"), 2, '暂无成绩预设筛出其余 2 人');
-  eq(R("DEFAULT_COLS.join(',')"), '姓名,学号,班级,成绩,性别,政治面貌,生源地,联系电话,关注,备注（保密）', '默认列 10 项不变');
+  eq(R("DEFAULT_COLS.join(',')"), '姓名,学号,班级,成绩,性别,政治面貌,困难等级,生源地,联系电话,关注,备注（保密）', '默认列 11 项（新增困难等级；本批无该字段时自动隐藏）');
   eq(R("colMeta('备注（保密）').label"), '辅导员备注', '备注列显示名：辅导员备注');
   eq(R("activeCols()[0].key"), '', '列表首列固定为序号 #');
   ok(R("colAvailable('成绩')") === true && R("activeCols().some(c=>c.key==='成绩')") === true, '有成绩后「成绩」列可用');

@@ -8,7 +8,7 @@
 
 | 端 | 技术 | 当前版本 | 分发渠道 |
 |---|---|---|---|
-| 桌面版（Windows / macOS） | 单文件 HTML + 原生 JS，Tauri 套壳 | v2.8.5 | GitHub Releases（安装包附件） |
+| 桌面版（Windows / macOS） | 单文件 HTML + 原生 JS，Tauri 套壳 | v2.8.6 | GitHub Releases（安装包附件） |
 | 鸿蒙版（HarmonyOS NEXT） | ArkTS / ArkUI 原生 | v1.0.2 | AGC 邀请测试（.app 包，**不走 GitHub**） |
 | Android | WebView 轻量壳 + 独立移动界面层 + 手机原生化 + 学生详情页 | v2.4.11（约 1.7 MB，debug 签名，**未真机验证**） | 待定；构建见 `apps/android-webview/README.md` |
 | iOS | ArkUI-X（同上） | 工程就绪，待 Mac 出包 | 见 docs/release/ios-build-guide.md |
@@ -46,6 +46,22 @@ Counselorworkstation/
 **构建脚本的相对位置**：`scripts/sync/build-desktop.js` 自动定位仓库根，读取 `shared/workstation.html` 并生成 `apps/desktop/src/index.html`；`scripts/pack/pack-release.py` 从 `apps/desktop/src-tauri/target/release` 取产物写入 `release/`。
 
 ## 3. 历史已完成的工作（git 可查）
+
+### 2026-12-24：v2.8.5 → v2.8.6（拖拽导入、困难认定、学号匹配）
+
+- **拖拽导入**：`dropFileTo` / `dropDragOver` / `dropDragLeave` 补齐（此前 `ondrop` 指向未定义函数，
+  拖入即报错）；拖到**窗口任意位置**自动开导入向导并读文件，弹窗内拖入＝换文件重新解析。
+  桌面壳维持 `dragDropEnabled:false`。
+- **困难认定**：`评定困难等级 → 困难等级` 等表头归一、`hardship` 表类型识别（只按学号更新现有学生）、
+  新字段分组「困难认定」、列表默认列 / 筛选 / 预设「困难认定学生」/ 总览环形卡 / 「特别困难学生」提醒 /
+  完整度进度条接入。真实模板 49 行全部匹配（特别困难 17 / 一般困难 32）。
+- **学号匹配**：真实名册 187 人中 84 人学号尾部带空格 → 新增 `cleanIdText` / `studentIdOf`，
+  `load()` 一次性迁移并落盘；合并 / 困难认定预览 / 成绩导入三处两侧统一走 `studentIdOf`；
+  未匹配时结果页给「位数一致 / 不一致」的诊断。
+- 验证：`check-syntax` 8 块通过；`test-import` / `test-v196` / `test-library` / `test-award-filter` /
+  `test-multisort` / `test-delete-backup` / `test-desktop` 全通过；真实数据 + 真实模板端到端核验通过。
+- 产物：`release/ZUEL 辅导员工作台-v2.8.6-{绿色版.exe,安装程序.exe,单位部署.msi}`，**未签名**（本机无
+  `.signing/` 证书材料）；需要时用 `scripts/pack/sign-release.ps1` 补签。
 
 ### 2026-12-20：v2.8.4 → v2.8.5（勾选修复、演示数据脱敏、导入清洗/多表合并、签名准备）
 

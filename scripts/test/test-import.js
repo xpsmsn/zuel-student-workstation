@@ -526,5 +526,134 @@ eq(R("dormParts({'宿舍楼':'滨湖1栋','房间号':'634','床位号':'03'}).k
 eq(R("dormParts({'宿舍楼':'滨湖1栋','房间号':'634','床位号':'03'}).bed"), 3, '★ 位次从「床位号」读到');
 eq(R("dormParts({'宿舍楼':'滨湖1栋','房间号':'634','床位':'03'}).bed"), 3, '旧键「床位」仍兼容（回退读取）');
 
+console.log('\n[11] 困难认定表（困难生申请信息）：字段识别、按学号匹配、总览展示');
+/* 2026-12-24：学校「困难生申请信息」模板结构（单表、第 1 行表头、无姓名列）：
+     学号 / 评定困难等级 / 手机号 / 联系电话 / 微信号 / 家庭突发情况及造成的损失 / 其他情况
+   要求：困难等级必须识别为内部字段「困难等级」，按学号匹配现有学生；
+        一般困难 / 特别困难要在总览有展示；未匹配学号不新增为空白学生。 */
+eq(R("normalizeKey('评定困难等级')"), '困难等级', '★「评定困难等级」归一为「困难等级」');
+eq(R("normalizeKey('困难等级')"), '困难等级', '「困难等级」原样保留');
+eq(R("normalizeKey('困难认定等级')"), '困难等级', '「困难认定等级」也归一');
+eq(R("normalizeKey('家庭突发情况及造成的损失')"), '家庭突发情况', '长表头归一为「家庭突发情况」');
+eq(R("normalizeHardshipLevel(' 特别困难 ')"), '特别困难', '等级取值去空白');
+eq(R("hardshipOf({'困难等级':'一般困难'})"), '一般困难', 'hardshipOf 读取等级');
+eq(R("JSON.stringify(SELECT_PRESETS['困难等级']||[]).indexOf('特别困难') >= 0"), true,
+   '详情编辑「困难等级」走下拉（含特别困难 / 一般困难）');
+
+const H_HEADER = ['学号','评定困难等级','手机号','联系电话','微信号','家庭突发情况及造成的损失','其他情况'];
+const H_IDS = seeds.map(s=>s.id);
+R("S.batches = []; S.activeBatchId = null; S.students = []; S.grades = []; S.awardRows = [];" +
+  "S.batches.push(makeBatch('困难认定测试','demo',[])); attachBatch(S.batches[0].id);" +
+  "setStudents(" + JSON.stringify(seeds.map((s,i)=>({'学号':s.id,'姓名':s.name,'班级':'英语240'+(i+1)}))) + ");");
+const hardshipArr = [
+  H_HEADER,
+  [H_IDS[0], '特别困难', '13800000001', '13800000001', 'wx_a', '家中突发疾病', '无'],
+  [H_IDS[1], '一般困难', '13800000002', '13800000002', '', '无', '家庭收入较低'],
+  [H_IDS[2], '一般困难', '13800000003', '13800000003', 'wx_c', '暂无', '无。'],
+  ['209900000001', '特别困难', '13800000099', '13800000099', '', '无', '不在当前批次']
+];
+parseSheet(hardshipArr, '困难生申请信息.xlsx');
+eq(R('importState.kind'), 'hardship', '★ 识别为困难认定表（kind=hardship）');
+eq(R('importState.mode'), 'append', '★ 困难认定表自动切为「新增 / 合并」');
+eq(R("importState.cols.indexOf('困难等级') >= 0"), true, '困难等级列已识别');
+eq(R("importState.cols.indexOf('家庭突发情况') >= 0"), true, '家庭突发情况列已识别');
+eq(R("importState.cols.indexOf('其他情况') >= 0"), true, '其他情况列已识别');
+eq(R("importState.header.some(h=>h.raw==='评定困难等级' && h.norm==='困难等级' && h.renamed)"), true,
+   '确认页表头映射：评定困难等级 → 困难等级');
+const hConfirm = R("document.getElementById('modalRoot').innerHTML");
+ok(hConfirm.indexOf('已识别为「困难认定」数据') >= 0, '★ 确认页提示已识别为困难认定数据');
+ok(hConfirm.indexOf('当前批次匹配到 <b>3</b> 人') >= 0, '★ 确认页显示按学号匹配 3 人');
+ok(hConfirm.indexOf('特别困难 1 人') >= 0 && hConfirm.indexOf('一般困难 2 人') >= 0,
+   '★ 确认页显示困难等级分布');
+
+const beforeH = R('S.students.length');
+R("doImport();");
+eq(R('S.students.length'), beforeH, '★ 未匹配学号不新增空白学生（人数不变）');
+eq(val(H_IDS[0], '困难等级'), '特别困难', '★ 学号匹配 → 写入特别困难');
+eq(val(H_IDS[1], '困难等级'), '一般困难', '★ 学号匹配 → 写入一般困难');
+eq(val(H_IDS[2], '困难等级'), '一般困难', '★ 学号匹配 → 写入一般困难');
+eq(val(H_IDS[0], '家庭突发情况'), '家中突发疾病', '家庭突发情况写入档案');
+eq(val(H_IDS[1], '其他情况'), '家庭收入较低', '其他情况写入档案');
+eq(val(H_IDS[0], '微信号'), 'wx_a', '微信号写入档案');
+eq(val(H_IDS[0], '联系电话'), '13800000001', '手机号 / 联系电话归一写入');
+eq(val('209900000001', '姓名'), 'NO-STUDENT', '未匹配学号确实没有入库');
+const hRes = R('importState.result');
+eq(hRes.kind, 'hardship', '结果 kind=hardship');
+eq(hRes.hardship.matched, 3, '结果：匹配 3 人');
+eq(hRes.hardship.unmatched.length, 1, '结果：未匹配 1 人');
+eq(hRes.hardship.levels['特别困难'], 1, '结果：特别困难 1 人');
+eq(hRes.hardship.levels['一般困难'], 2, '结果：一般困难 2 人');
+const hDone = R("document.getElementById('modalRoot').innerHTML");
+ok(hDone.indexOf('困难认定数据已按学号匹配') >= 0, '★ 结果页显示困难认定匹配结果');
+ok(hDone.indexOf('209900000001') >= 0, '★ 结果页点名未匹配学号');
+
+/* 总览：有困难认定数据时展示「困难认定情况」与特别困难提醒 */
+R("S.view='dashboard'; renderDashboard();");
+const dashH = R("document.getElementById('dashBody').innerHTML");
+ok(dashH.indexOf('困难认定情况') >= 0, '★ 数据总览出现「困难认定情况」卡片');
+ok(dashH.indexOf('特别困难') >= 0 && dashH.indexOf('一般困难') >= 0, '总览图例含特别困难 / 一般困难');
+ok(dashH.indexOf('已认定 3 /') >= 0, '总览显示已认定人数');
+ok(dashH.indexOf('特别困难学生') >= 0, '关注提醒含「特别困难学生」');
+ok(R("document.getElementById('mainArea').innerHTML").indexOf('困难认定') >= 0
+   || dashH.indexOf('困难认定') >= 0, '总览区域包含困难认定信息');
+eq(R("presetAvailable(presetById('hardship'))"), true, '预设视图「困难认定学生」可用');
+eq(R("(function(){ S.quickView='hardship'; S.classFilter='all'; S.filters={}; S._search=''; return applyAll().length; })()"),
+   3, '预设视图「困难认定学生」筛出 3 人');
+eq(R("(function(){ S.quickView='all'; S.filters={'困难等级':['特别困难']}; return applyAll().length; })()"),
+   1, '按「困难等级 = 特别困难」筛选筛出 1 人');
+
+/* 拖拽导入入口必须存在（此前 ondrop 指向未定义函数，拖文件毫无反应） */
+eq(R("typeof dropFileTo"), 'function', '★ dropFileTo 已定义（拖拽导入可用）');
+eq(R("typeof importStudentFile"), 'function', 'importStudentFile 已定义（点选 / 拖入共用）');
+eq(R("typeof importGradeFile"), 'function', 'importGradeFile 已定义（成绩表拖入可用）');
+let dropErr = '';
+try{
+  R("dropFileTo('student', {preventDefault(){},stopPropagation(){},target:null,dataTransfer:{files:[{name:'不是表格.txt'}]}}); true;");
+}catch(e){ dropErr = e.message; }
+eq(dropErr, '', '拖入非表格文件不抛错（给出提示而不是静默失败）');
+
+console.log('\n[12] 学号清洗：首尾空格 / 全角 / 文本公式 / 历史数据迁移（2026-12-24）');
+/* 真实数据 187 人里 84 人的学号尾部带空格；按学号匹配时干净学号 vs 带空格学号对不上，
+   导致成绩 / 评选 / 困难认定反复出现「部分学生匹配失败」。 */
+eq(R("normalizeRow({'学号':'202425400001 '})['学号']"), '202425400001', '★ 学号尾部空格在归一化时被清掉');
+eq(R("normalizeRow({'学号':' 202425400001'})['学号']"), '202425400001', '学号前导空格被清掉');
+eq(R("normalizeRow({'学号':'２０２４２５４００００１'})['学号']"), '202425400001', '全角数字学号转半角');
+eq(R("normalizeRow({'学号':'2024\\u200B25400001'})['学号']"), '202425400001', '零宽空格被清掉');
+eq(R("cleanIdText('=\\\"202425400001\\\"')"), '202425400001', 'Excel 文本公式 ="..." 被拆掉');
+eq(R("cleanIdText(\"'202425400001\")"), '202425400001', '前导撇号被清掉');
+eq(R("cleanIdText('202425400001.0')"), '202425400001', '数字单元格 .0 尾巴被清掉');
+eq(R("studentIdOf({'学号':'202425400001 '})"), '202425400001', 'studentIdOf 取干净学号');
+
+/* 模拟老数据：学生档案里学号带尾部空格；新表学号干净 → 必须匹配上（不再新增重复学生） */
+R("S.batches = []; S.activeBatchId = null; S.students = []; S.grades = []; S.awardRows = [];" +
+  "S.batches.push(makeBatch('空格学号','demo',[])); attachBatch(S.batches[0].id);" +
+  "setStudents([{'学号':'202425400001 ','姓名':'甲'},{'学号':'202425400002 ','姓名':'乙'}]);");
+eq(R("countSame([{'学号':'202425400001'},{'学号':'202425400002'}])"), 2,
+   '★ 匹配预览：老数据学号带空格也能与干净学号算作同一人');
+parseSheet([['学号','姓名','班级'], ['202425400001','甲','英语2401'], ['202425400002','乙','英语2402']], '干净学号.xlsx');
+R("importState.mode='append'; doImport();");
+eq(R('S.students.length'), 2, '★ 带空格老数据 + 干净学号新表 → 匹配更新，不新增重复学生');
+eq(R("importState.result.added"), 0, '结果 added=0');
+eq(R("importState.result.updated"), 2, '结果 updated=2');
+eq(R("studentIdOf(S.students[0])"), '202425400001', '更新后学号已清洗为干净值');
+eq(R("S.students.every(s=>s['学号']===s['学号'].trim())"), true, '★ 档案里的学号不再带首尾空格');
+
+/* 困难认定预览同样按干净学号匹配 */
+R("setStudents([{'学号':'202425400001 ','姓名':'甲'}]);");
+eq(R("hardshipImportPreview([{'学号':'202425400001','困难等级':'特别困难'}]).matched"), 1,
+   '★ 困难认定预览：老数据学号带空格也能匹配');
+
+/* 历史数据迁移：repairStudentIds 把已存批次 / 成绩层 / 评选区里的学号都洗干净 */
+R("S.batches = []; S.activeBatchId = null; S.awardRows = [];" +
+  "const _b = makeBatch('迁移','demo',[{'学号':'202425400001 ','姓名':'甲'},{'学号':'202425400002','姓名':'乙'}],'',[{'学号':'202425400001 ','加权平均成绩':88}]);" +
+  "_b.grades = [{'学号':'202425400001 ','加权平均成绩':88}];" +
+  "S.batches.push(_b); S.awardRows = [{'学号':'202425400002 ','总成绩':90}];" +
+  "window.__fixed = repairStudentIds();");
+eq(R("window.__fixed"), 3, 'repairStudentIds 清洗 3 条（1 学生 + 1 成绩 + 1 评选）');
+eq(R("S.batches[0].students[0]['学号']"), '202425400001', '迁移后学生学号已干净');
+eq(R("S.batches[0].grades[0]['学号']"), '202425400001', '迁移后成绩学号已干净');
+eq(R("S.awardRows[0]['学号']"), '202425400002', '迁移后评选学号已干净');
+eq(R("repairStudentIds()"), 0, '再次迁移幂等（已干净则不再改动）');
+
 console.log(failN ? `\n共 ${failN} 项失败` : '\n全部通过 ✅');
 process.exit(failN ? 1 : 0);

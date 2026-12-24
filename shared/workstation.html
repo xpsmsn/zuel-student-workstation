@@ -486,11 +486,16 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-xs);outline:none}
 .fd-foot .btn{padding:5px 11px;font-size:var(--fs-xs);height:auto}
 
 /* ============ 表格 ============ */
-/* ⚠️ v2.8.2：这里原来写 overflow-x:auto。CSS 规范里一个方向是 visible、另一个不是，
-   浏览器会把 visible 也算成 auto —— .tbl-wrap 于是成了「自己不滚动的滚动容器」，
-   thead 的 position:sticky 相对它定位，一滚表头就跟着走没了（实测滚 3000px 后
-   表头顶到了 -2577）。改成 visible，让 sticky 相对真正的滚动容器 #mainArea 生效。 */
-.tbl-wrap{overflow:visible;border-radius:6px;border:1px solid var(--line-2)}
+/* ⚠️ 表格横向滚动必须关在 .tbl-wrap 自己里面，不能漏给 #mainArea。
+   历史：v2.8.2 为了修「表头 sticky 失效」把这里改成 overflow:visible，结果表格一宽，
+   横向溢出冒到 #mainArea（它 overflow-y:auto → 浏览器把 overflow-x 也算成 auto），
+   变成整个主区域（统计卡 + 筛选卡 + 表格）一起左右滑动，不是只滚表格。
+   2026-12-24：改成 overflow-x:auto + overflow-y:clip：
+     · overflow-x:auto  → 横向滚动条只出现在表格容器底部，主区域不横向移动；
+     · overflow-y:clip  → 不生成纵向滚动容器，thead 的 position:sticky;top:0 仍相对
+       #mainArea 生效（纵滚表头照样贴顶），也不会把纵向内容裁掉；
+     · 首列（勾选）的 position:sticky;left:0 相对这个容器生效，横滚时不动。 */
+.tbl-wrap{overflow-x:auto;overflow-y:clip;border-radius:6px;border:1px solid var(--line-2)}
 table{width:100%;border-collapse:collapse;font-size:var(--fs-xs)}
 thead th{
   background:var(--hover);text-align:left;padding:10px 13px;font-weight:600;
@@ -1316,7 +1321,8 @@ tr.aw-out td{color:var(--text-3)}
   .card-toolbar .ct-dir:hover{border-color:var(--accent);color:var(--accent)}
 
   /* 表格 → 卡片式重排（同一套 DOM，靠 .as-cards 切换呈现） */
-  .tbl-wrap.as-cards{overflow-x:visible;border:none;border-radius:0}
+  /* 窄屏卡片模式：表格已重排成卡片，不需要横向滚动，overflow 必须放开（否则圆角/焦点会被裁） */
+  .tbl-wrap.as-cards{overflow:visible;border:none;border-radius:0}
   .tbl-wrap.as-cards table,
   .tbl-wrap.as-cards tbody,
   .tbl-wrap.as-cards tr,
@@ -2093,10 +2099,11 @@ table .mono{font-family:var(--font-stack);font-size:var(--fs-sm)}   /* 去掉等
 /* 表尾汇总行：弱化但仍可读（Notion 数字行惯例） */
 table tfoot td{background:transparent;font-weight:600;border-top:1px solid var(--border);border-bottom:0}
 /* 表格容器：不加框、不加圆角。
-   ⚠️ v2.8.2：原来写 overflow-x:auto，浏览器会把另一方向也升成 auto，
-   .tbl-wrap 于是成了「自己不滚动的滚动容器」，thead 的 position:sticky 相对它定位，
-   一滚表头就没（实测滚 3000px 后表头顶到 -2612）。改 visible 让 sticky 相对 #mainArea 生效。 */
-.tbl-wrap{border:0;border-radius:0;background:transparent;overflow:visible;box-shadow:none}
+   ⚠️ 2026-12-24：overflow-x:auto + overflow-y:clip —— 横向滚动只发生在表格容器内，
+   页面主区域不再跟着横向移动；overflow-y:clip 不产生纵向滚动容器，所以表头 sticky
+   仍相对 #mainArea 贴顶（v2.8.2 用 overflow:visible 会漏给主区域，用 overflow-y:auto
+   又会让表头 sticky 相对容器失效，只有 clip 两头都兼顾）。 */
+.tbl-wrap{border:0;border-radius:0;background:transparent;overflow-x:auto;overflow-y:clip;box-shadow:none}
 /* 表内标签：浅底深字、无描边、6px 圆角（规则⑨） */
 table .tag,.tag{
   display:inline-block; padding:3px 8px; border:0; border-radius:6px;
@@ -2773,6 +2780,14 @@ textarea.input{height:auto !important; padding:8px 10px !important; line-height:
 .award-table tr.aw-picked td{background:var(--accent-soft)!important}
 .award-table tr.aw-done td{background:var(--success-bg)!important}
 .award-table tr.aw-picked.aw-done td{box-shadow:inset 3px 0 0 var(--accent)!important}
+/* 2026-12-24：评选表横向滚动时，首列勾选也粘在左边（此前只有学生列表做了首列粘住，
+   评选页横滚时勾选框会跟着表格一起滑出视野）。背景要跟行状态一致，否则滚过的内容会透出来。 */
+.aw-table-scroll .award-table th:first-child{position:sticky;left:0;z-index:4;background:var(--bg-thead)!important}
+.aw-table-scroll .award-table td:first-child{position:sticky;left:0;z-index:2;background:var(--bg-card)!important}
+.aw-table-scroll .award-table tbody tr:hover td:first-child{background:var(--bg-hover)!important}
+.aw-table-scroll .award-table tr.aw-picked td:first-child{background:var(--accent-soft)!important}
+.aw-table-scroll .award-table tr.aw-done td:first-child{background:var(--success-bg)!important}
+.aw-table-scroll .award-table tr.aw-picked.aw-done td:first-child{background:var(--success-bg)!important}
 
 .aw-bulk{position:sticky;top:8px;z-index:4;margin:0;padding:8px 16px;border:1px solid var(--border);border-radius:6px;background:var(--bg-card);box-shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.08)}
 /* v2.4.3：批量条里的「拟定为 [奖项下拉]」—— 让「选人 → 选奖项 → 拟定」在一处完成，
@@ -3095,7 +3110,7 @@ const BUILTIN_TEMPLATES = [
 const STORE_KEY    = 'counselor_workstation_v2';
 const STORE_KEY_V1 = 'counselor_workstation_v1';
 /* 版本号：出现在「导入指引」页脚与设置里，方便辅导员反馈时报给你 */
-const APP_VER = 'v2.8.5 · 2026-12-20';
+const APP_VER = 'v2.8.6 · 2026-12-24';
 /* localStorage 通常上限 5MB，单批次（260 人 × 32 字段）约 250KB
    → 取 20 为保守上限，超限时提示用户先删历史批次 */
 const MAX_BATCHES = 20;
@@ -3742,6 +3757,9 @@ function load(){
         : { name:'',dept:'',phone:'',avatar:'' };
       S.sideFold = (d.sideFold && typeof d.sideFold === 'object') ? d.sideFold : {};
       S.sideCollapsed = !!d.sideCollapsed;
+      /* 2026-12-24：老数据里的学号可能带首尾空格（历史导入留下的），开机即清洗；
+         清洗结果由 boot() 落盘。必须在 S.awardRows 赋值之后调用（一并清洗评选区学号）。 */
+      _idsRepairedOnLoad = repairStudentIds();
       // 注意：batches 为空也算「已初始化」→ 返回 true，不会再灌演示数据
       return true;
     }
@@ -3759,6 +3777,7 @@ function load(){
       S.activeBatchId = S.batches[0] ? S.batches[0].id : null;
       S.students = S.batches[0] ? S.batches[0].students : [];
       S.grades = [];          // 旧版没有成绩数据
+      repairStudentIds();     // 同样把旧版学号洗干净
       invalidateGradeMap();
       save();                 // v1 原样保留不清除，万一 v2 出问题还能回退
       return true;
@@ -3930,10 +3949,10 @@ function undoRestore(){
 function deleteStudent(sid){
   const b = activeBatch();
   if(!b){ toast('当前没有批次'); return; }
-  const s = S.students.find(x=>String(x['学号'])===String(sid));
+  const s = S.students.find(x=>studentIdOf(x)===studentIdOf(sid));
   if(!s){ toast('找不到该学生'); return; }
   const nm = studentName(s);
-  const idStr = String(s['学号']==null?'':s['学号']).trim();
+  const idStr = studentIdOf(s);
   const gN = (idStr && Array.isArray(b.grades))
     ? b.grades.filter(g=>String(g['学号']==null?'':g['学号']).trim()===idStr).length : 0;
   askConfirm({
@@ -6577,6 +6596,9 @@ const FIELD_GROUPS = [
       '预计毕业日期','学籍状态','在籍状态','是否在校','管理老师','考生号','通知书编号'] },
   { name:'家庭与户籍', keys:['生源地','家庭地址','户口所在地','入学前户口性质','籍贯','港澳台侨',
       '录取通知书邮寄地址','毕业学校'] },
+  /* 2026-12-24：困难认定（困难生申请信息模板）—— 困难等级是核心指标，
+     与家庭突发情况 / 其他情况一起归组，详情页与导出都有固定位置。 */
+  { name:'困难认定', keys:['困难等级','家庭突发情况','其他情况'] },
   { name:'在校表现', keys:['班委','挂科情况','转专业报名','转专业意向'] },
   { name:'其他信息', keys:['微信号','QQ号','校区'] },
   { name:'辅导员备注', keys:['备注（保密）'] }
@@ -6614,7 +6636,17 @@ const FIELD_ALIASES = {
   '学号/职工号': '学号',
   '学号（职工号）': '学号',
   '学号(职工号)': '学号',
-  '职工号': '学号'
+  '职工号': '学号',
+  /* 2026-12-24：困难认定模板（困难生申请信息.xlsx）表头归一。
+     学校模板原文是「评定困难等级」，内部统一叫「困难等级」，
+     这样列表、筛选、总览、导出都按同一个字段统计；「家庭突发情况及造成的损失」
+     原文太长，归一成「家庭突发情况」，导入确认页会明示原文 → 新列名。 */
+  '评定困难等级': '困难等级',
+  '困难认定等级': '困难等级',
+  '家庭经济困难等级': '困难等级',
+  '认定等级': '困难等级',
+  '贫困等级': '困难等级',
+  '家庭突发情况及造成的损失': '家庭突发情况'
 };
 /** 导出时给合并表加的列名前缀（见 mergedRows）。
     「成绩·加权平均成绩」剥掉前缀后要还原成「加权平均成绩」才能被成绩层认出来。 */
@@ -6681,12 +6713,85 @@ function unscientificNum(v){
   if(bare.length < 6 || bare.length > 20) return v;   // 不是长数字的量级 → 别动
   return sign + bare;
 }
+/* ---------- 困难认定（2026-12-24）----------
+   学校「困难生申请信息」模板的核心列是「评定困难等级」，取值只有
+   「特别困难 / 一般困难」。读入时统一归到内部字段「困难等级」，并把取值
+   去空白、兼容「贫困」旧叫法；列表、筛选、总览、详情、导出都按这一口径。 */
+const HARDSHIP_FIELD = '困难等级';
+const HARDSHIP_LEVELS = ['特别困难','一般困难'];
+const HARDSHIP_LEVEL_ALIAS = {
+  '特别困难':'特别困难', '特别贫困':'特别困难',
+  '一般困难':'一般困难', '一般贫困':'一般困难'
+};
+function normalizeHardshipLevel(v){
+  if(v == null) return '';
+  const s = String(v).replace(/\s+/g, '').trim();
+  if(!s) return '';
+  return HARDSHIP_LEVEL_ALIAS[s] || s;
+}
+function hardshipOf(s){
+  return s ? normalizeHardshipLevel(s[HARDSHIP_FIELD]) : '';
+}
+function hardshipTagTone(v){
+  return v === '特别困难' ? 'red' : (v === '一般困难' ? 'orange' : 'blue');
+}
+/* ---------- 学号清洗（2026-12-24）----------
+   系统导出的学号经常带首尾空格（本机真实数据 187 人里 84 人尾部带一个空格），
+   还可能是全角数字、零宽字符、Excel 文本公式 ="..."、或数字格式带 .0 尾巴。
+   学号是唯一主键：读入时不洗掉，存进档案就带着空格；后续成绩 / 评选 / 困难认定
+   按学号匹配时（干净学号 vs 带空格学号）整批对不上 —— 这是"导入后部分学生匹配失败"
+   反复出现的根因。读入、比较、历史数据迁移统一走 cleanIdText / studentIdOf。 */
+function cleanIdText(v){
+  if(v == null) return '';
+  let s = String(v);
+  if(!s) return '';
+  // 全角字母数字 → 半角
+  s = s.replace(/[\uFF01-\uFF5E]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  // 去掉所有空白（普通空格 / 全角空格 / NBSP / 换行）与零宽字符（零宽空格、BOM）
+  s = s.replace(/[\s\u00A0\u3000\u200B-\u200D\uFEFF]+/g, '');
+  // Excel 文本公式 ="2024..." → 2024...；两端引号 / 前导撇号（强制文本）也去掉
+  s = s.replace(/^="(.*)"$/, '$1').replace(/^["']+/, '').replace(/["']+$/, '');
+  // 数字单元格被导出成 202425400001.0 → 去掉小数尾巴
+  s = s.replace(/^(\d+)\.0+$/, '$1');
+  return s;
+}
+/* 传学生对象或学号值都可以：统一取出「干净学号」 */
+function studentIdOf(x){
+  if(x && typeof x === 'object') return cleanIdText(x['学号']);
+  return cleanIdText(x);
+}
+/* 一次性迁移：把已存批次（含成绩层）里的学号都洗一遍。
+   老数据里带空格的学号不修，后面怎么导都匹配不上；只改学号字段，其它内容不动。 */
+function repairStudentIds(){
+  let fixed = 0;
+  (S.batches || []).forEach(b=>{
+    if(!b) return;
+    (b.students || []).forEach(s=>{
+      if(!s || typeof s !== 'object' || s['学号'] == null) return;
+      const clean = cleanIdText(s['学号']);
+      if(clean !== s['学号']){ s['学号'] = clean; fixed++; }
+    });
+    (b.grades || []).forEach(g=>{
+      if(!g || typeof g !== 'object' || g['学号'] == null) return;
+      const clean = cleanIdText(g['学号']);
+      if(clean !== g['学号']){ g['学号'] = clean; fixed++; }
+    });
+  });
+  (S.awardRows || []).forEach(r=>{
+    if(!r || typeof r !== 'object' || r['学号'] == null) return;
+    const clean = cleanIdText(r['学号']);
+    if(clean !== r['学号']){ r['学号'] = clean; fixed++; }
+  });
+  return fixed;
+}
+let _idsRepairedOnLoad = 0;   // load() 里迁移清洗了多少条学号（boot 里补一次落盘）
 function normalizeRow(raw){
   const out = {};
   Object.entries(raw).forEach(([k,v])=>{
     const nk = normalizeKey(k);
     let nv = sentinelToEmpty(v);
-    if(nk !== '' && LONG_NUM_KEYS.indexOf(nk) >= 0) nv = unscientificNum(nv);
+    if(nk !== '' && LONG_NUM_KEYS.indexOf(nk) >= 0 && nv != null && nv !== '') nv = cleanIdText(unscientificNum(nv));
+    if(nk === HARDSHIP_FIELD && nv != null && nv !== '') nv = normalizeHardshipLevel(nv);
     if(nk === '') return;
     if(!(nk in out)){ out[nk] = nv; return; }
     // 冲突：已有值为空、新值非空 → 取新值（对应方案 4.3 归一原则 3）
@@ -6728,7 +6833,8 @@ const PRESETS = [
   {id:'noremark',  label:'未写备注',   fn:list=>list.filter(s=>!s['备注（保密）'])},
   {id:'hasremark', label:'已写备注',   fn:list=>list.filter(s=>s['备注（保密）'])},
   {id:'party',     label:'团员/党员',  fn:list=>list.filter(s=>/共青团员|党员/.test(s['政治面貌']||'')), need:['政治面貌']},
-  {id:'cadre',     label:'班委成员',   fn:list=>list.filter(s=>s['班委']), need:['班委']}
+  {id:'cadre',     label:'班委成员',   fn:list=>list.filter(s=>s['班委']), need:['班委']},
+  {id:'hardship',  label:'困难认定学生', fn:list=>list.filter(s=>!!hardshipOf(s)), need:['困难等级']}
 ];
 
 /* 某个预设当前是否可跳转 */
@@ -6815,7 +6921,7 @@ function tagBadge(s){
   return ` <span class="tag-badge" title="${esc(tagTitleOf(s))}">${list.join('')}</span>`;
 }
 function detailTagBlock(sid){
-  const s = S.students.find(x=>String(x['学号'])===String(sid));
+  const s = S.students.find(x=>studentIdOf(x)===studentIdOf(sid));
   if(!s) return '';
   const cur = tagStr(s);
   return `<div style="margin-bottom:18px">
@@ -6826,7 +6932,7 @@ function detailTagBlock(sid){
         const on = cur.indexOf(t.emoji) >= 0;
         return `<button class="btn" style="padding:4px 12px;font-size:var(--fs-xs);${
           on ? 'border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600' : ''}"
-          onclick="toggleStudentTag(${jsq(String(s['学号']))}, ${jsq(t.emoji)})"
+          onclick="toggleStudentTag(${jsq(studentIdOf(s))}, ${jsq(t.emoji)})"
           title="${on ? '点击取消' : '点击标记'}：${esc(t.label)}">${t.emoji} ${on ? '✓' : ''}${esc(t.label)}</button>`;
       }).join('')}
       <button class="btn" style="padding:4px 12px;font-size:var(--fs-xs)" onclick="openTagManager()">＋ 自定义标签</button>
@@ -6834,7 +6940,7 @@ function detailTagBlock(sid){
   </div>`;
 }
 function toggleStudentTag(sid, emoji){
-  const s = S.students.find(x=>String(x['学号'])===String(sid));
+  const s = S.students.find(x=>studentIdOf(x)===studentIdOf(sid));
   if(!s) return;
   const cur = tagStr(s);
   const on = cur.indexOf(emoji) >= 0;
@@ -8092,6 +8198,7 @@ function applyAll(){
       /* v2.3.1：宿舍按「房间」筛（与宿舍看板同一个 dormKey）。
          不能比 s['宿舍'] 原值 —— 原值含床位，一人一值，筛宿舍会变成筛人。 */
       if(k === '宿舍') return dormKey(s) === v;
+      if(k === HARDSHIP_FIELD) return hardshipOf(s) === v;
       const cur = String(s[k] == null ? '' : s[k]);
       /* v1.9.8：「关注标签」一个字段里塞多个 emoji（如 🎭⛄），必须按「包含」匹配；
          其余字段仍是等值匹配（同字段多值=或，不同字段=且）。 */
@@ -8496,6 +8603,8 @@ function renderList(){
         ${filterDrop('性别', '性别', ['男','女'])}
         ${filterDrop('政治面貌', '政治面貌',
             [...new Set(S.students.map(s=>s['政治面貌']).filter(Boolean))].sort().concat(['__EMPTY__']))}
+        ${fieldHasData(HARDSHIP_FIELD) ? filterDrop('困难等级', '困难等级',
+            [...new Set(S.students.map(hardshipOf).filter(Boolean))].sort()) : ''}
         <!-- v2.3.1：原来用 s['宿舍'] 原值（含床位，如「滨湖1栋634-03」），每人一个
              → 「选宿舍」实际变成「选某个人」。改用 dormKey()（房间级），
              显示成「滨湖1栋634」这种口头说法。 -->
@@ -8544,8 +8653,9 @@ const FIXED_COLS = {
   '关注':         {label:'关注',     sortable:false},
   '备注（保密）': {label:'辅导员备注', style:'min-width:200px', rsn:true}
 };
-/* 首次打开列表时的列（也是「恢复默认」的落点） */
-const DEFAULT_COLS = ['姓名','学号','班级','成绩','性别','政治面貌','生源地','联系电话','关注','备注（保密）'];
+/* 首次打开列表时的列（也是「恢复默认」的落点）。
+   「困难等级」不在 FIXED_COLS 里 → 本批没导入困难认定数据时会自动跳过，不会多出一排「—」。 */
+const DEFAULT_COLS = ['姓名','学号','班级','成绩','性别','政治面貌','困难等级','生源地','联系电话','关注','备注（保密）'];
 /* 看着像"号码"的字段 → 等宽字体，便于逐位核对 */
 const MONO_FIELDS = new Set(['学号','联系电话','电话','家长电话','家长联系方式','证件号码','身份证件号','手机号','QQ号','微信号','考生号']);
 
@@ -8954,6 +9064,8 @@ function dashFilterBar(){
     ${filterDrop('性别', '性别', ['男','女'])}
     ${filterDrop('政治面貌', '政治面貌',
         [...new Set(S.students.map(s=>s['政治面貌']).filter(Boolean))].sort().concat(['__EMPTY__']))}
+    ${fieldHasData(HARDSHIP_FIELD) ? filterDrop('困难等级', '困难等级',
+        [...new Set(S.students.map(hardshipOf).filter(Boolean))].sort()) : ''}
     <div class="fgroup">
       <span class="flabel">预设视图</span>
       <select class="fselect" onchange="dashPreset(this.value)">
@@ -9061,6 +9173,12 @@ function renderDashBody(){
   const origins  = groupCount(searched, '生源地').slice(0,10);
   const buckets  = scoreBuckets(searched);
   const risk     = atRiskList(searched);
+  /* 困难认定（2026-12-24）：只统计有「困难等级」的学生；没有这个字段时整块不显示，不假装是 0 */
+  const hasHardship    = fieldHasData(HARDSHIP_FIELD);
+  const hardshipList   = searched.filter(s=>!!hardshipOf(s));
+  const hardshipN      = hardshipList.length;
+  const hardshipLevels = groupCount(hardshipList, HARDSHIP_FIELD);
+  const specialN       = hardshipList.filter(s=>hardshipOf(s)==='特别困难').length;
 
   // 班级平均加权成绩（只统计有成绩的人；空班级不出现，避免出现 0 柱）
   const byClass = new Map();
@@ -9089,6 +9207,8 @@ function renderDashBody(){
   const alerts = [
     {n:fail, t:'有不及格科目', c:'danger', act: presetAvailable(presetById('fail')) ? `gotoList({preset:'fail'})` : ''},
     {n:lowGpa, t:`绩点偏低（< ${LOW_GPA}）`, c:'warn', act: presetAvailable(presetById('lowgpa')) ? `gotoList({preset:'lowgpa'})` : ''},
+    {n:specialN, t:'特别困难学生', c:'danger',
+      act: specialN ? `gotoList({filters:{'困难等级':'特别困难'}})` : ''},
     {n:drill, t:'军训需关注', c:'warn', act:''},
     {n:searched.length-withRemark, t:'尚未填写备注', c:'brand', act:`gotoList({preset:'noremark'})`},
     {n:noScoreN, t:'暂无成绩记录', c:'warn',
@@ -9127,6 +9247,15 @@ function renderDashBody(){
     barChart(buckets, {width:chartWidth(7), colorOf:(d,i)=>['var(--danger)','var(--warn)','var(--warn)','var(--brand)','var(--brand)','var(--ok)'][i%6]}),
     !hasScore || !buckets.some(b=>b.value), {span:7, emptyText: scoreTip}));
 
+  /* 困难认定：学校「困难生申请信息」表里有数据才出现；点击图例直接筛到对应等级 */
+  if(hasHardship){
+    const _hColor = {'特别困难':'var(--danger)','一般困难':'var(--warn)'};
+    const _hData = hardshipLevels.map(d=>({label:d.label, value:d.value, color:_hColor[d.label] || 'var(--brand)'}));
+    cards.push(dashCard('困难认定情况', `已认定 ${hardshipN} / ${searched.length} 人 · 点击图例筛选`,
+      donutChart(_hData, {field:HARDSHIP_FIELD, centerLab:'已认定', onClick:true}),
+      !_hData.length, {span:5, emptyText:'当前筛选下没有困难认定数据'}));
+  }
+
   // 学业预警名单：本页最该被看到的东西 —— 直接点名，点一下就能打开该生详情
   cards.push(dashCard('学业预警名单', risk.length ? `共 ${risk.length} 人 · 点名字看详情` : '暂无预警',
     risk.length ? `<div class="warn-list">${risk.slice(0,8).map(r=>`
@@ -9153,6 +9282,7 @@ function renderDashBody(){
   // 否则会显示成「0 / 189」，被误读成"这届学生都没宿舍"
   const pbarRows = [pbar('已填写辅导员备注', withRemark, searched.length, 'var(--brand)')];
   if(hasScore) pbarRows.push(pbar('已录入成绩', scoreN, searched.length, 'var(--ok)'));
+  if(hasHardship) pbarRows.push(pbar('已认定困难等级', hardshipN, searched.length, 'var(--danger)'));
   if(hasDorm)  pbarRows.push(pbar('已分配宿舍', dormN, searched.length, 'var(--warn)'));
   cards.push(dashCard('数据完整度', `备注覆盖 ${withRemark} / ${searched.length} 人`,
     `<div class="pbar-stack">${pbarRows.join('')}</div>`, !searched.length, {span:7}));
@@ -9880,7 +10010,7 @@ function renderDorm(){
         <div class="hint">这些学生在数据里<b>没有宿舍信息</b>——可能是尚未分宿舍，也可能是这一批数据没有导出该字段。
           <b>不代表他们不住宿</b>，请自行核对。</div>
         <div class="chips">${unassigned.map(s=>
-          `<span class="chip" style="cursor:pointer" onclick="openDetail(${jsq(String(s['学号'] || ''))})">
+          `<span class="chip" style="cursor:pointer" onclick="openDetail(${jsq(studentIdOf(s))})">
             ${esc(studentName(s) || '（无姓名）')}<span class="x">›</span></span>`).join('')}</div>
       </div>
     </div>`;
@@ -9909,7 +10039,7 @@ function renderRows(list){
       <input type="checkbox" title="勾选该学生"${selRows.has(s)?' checked':''}
         onclick="event.stopPropagation();toggleSelOne(${i},this.checked)"></td>`;
     const cells = cols.map(c=>cellHtml(c, s, i)).join('');
-    return `<tr onclick="openDetail(${jsq(String(s['学号']==null?'':s['学号']))})">${chk}${cells}</tr>`;
+    return `<tr onclick="openDetail(${jsq(studentIdOf(s))})">${chk}${cells}</tr>`;
   }).join('');
 }
 
@@ -9942,6 +10072,12 @@ function cellHtml(c, s, i){
     const r = s[k];
     return `<td data-label="辅导员备注">${r ? `<span class="rsn" title="${esc(r)}">${esc(r)}</span>`
             : `<span class="rsn empty" title="点击添加备注">未填写</span>`}</td>`;
+  }
+  if(k === HARDSHIP_FIELD){
+    const hv = hardshipOf(s);
+    return `<td data-label="困难等级">${hv
+      ? `<span class="tag ${hardshipTagTone(hv)}">${esc(hv)}</span>`
+      : '<span style="color:var(--dim)">—</span>'}</td>`;
   }
 
   const v = s[k];
@@ -10225,7 +10361,7 @@ function searchList(v){
   if(v){
     list = list.filter(s=>
       String(s['姓名1']||'').includes(v) || String(s['姓名']||'').includes(v) ||
-      String(s['学号']||'').includes(v) ||
+      studentIdOf(s).includes(String(v).trim()) ||
       String(s['考生号']||'').includes(v) || String(s['联系电话']||'').includes(v)
     );
   }
@@ -10437,7 +10573,8 @@ const SELECT_PRESETS = {
   '是否在校':       ['是','否'],
   '港澳台侨':       ['否','是'],
   '入学前户口性质': ['城镇','农村'],
-  '培养层次':       ['本科','硕士','博士']
+  '培养层次':       ['本科','硕士','博士'],
+  '困难等级':       ['特别困难','一般困难']
 };
 /* 这些字段一律走下拉，选项完全按本批数据自动生成 */
 const SELECT_AUTO_FIELDS = [
@@ -10662,7 +10799,7 @@ function copyQuick(el){
   }
 }
 function openDetail(sid, edit){
-  const s = S.students.find(x=>String(x['学号'])===String(sid));
+  const s = S.students.find(x=>studentIdOf(x)===studentIdOf(sid));
   if(!s) return;
   curStudent = s;
   detailEdit = !!edit;
@@ -10719,6 +10856,8 @@ function openDetail(sid, edit){
   if(s['挂科情况']) tags.push(`<span class="tag red">有挂科记录</span>`);
   if(s['军训备注']) tags.push(`<span class="tag orange">军训备注</span>`);
   if(s['班委']) tags.push(`<span class="tag blue">${esc(s['班委'])}</span>`);
+  const _hLv = hardshipOf(s);
+  if(_hLv) tags.push(`<span class="tag ${hardshipTagTone(_hLv)}">${esc(_hLv)}</span>`);
 
   const mod = `
   <div class="mask" onclick="if(event.target===this)closeModal()">
@@ -10809,13 +10948,13 @@ function openDetail(sid, edit){
       </div>
       <div class="modal-foot">
         ${detailEdit
-          ? `<button class="btn" onclick="openDetail(${jsq(String(s['学号']))},false)">取消编辑</button>
+          ? `<button class="btn" onclick="openDetail(${jsq(studentIdOf(s))},false)">取消编辑</button>
              <button class="btn pri" onclick="saveDetailEdit()">保存修改</button>`
           : `<button class="btn" onclick="closeModal()">关闭</button>
-             <button class="btn" onclick="openDetail(${jsq(String(s['学号']))},true)">✏ 编辑档案</button>
+             <button class="btn" onclick="openDetail(${jsq(studentIdOf(s))},true)">✏ 编辑档案</button>
              <button class="btn pri" onclick="saveRemarkAndClose()">保存备注并关闭</button>
              <button class="btn" style="color:var(--danger);border-color:var(--danger-line)"
-                     title="从当前批次删除该学生（30 秒内可撤销）" onclick="deleteStudent(${jsq(String(s['学号']))})">删除该学生</button>`}
+                     title="从当前批次删除该学生（30 秒内可撤销）" onclick="deleteStudent(${jsq(studentIdOf(s))})">删除该学生</button>`}
       </div>
     </div>
   </div>`;
@@ -11022,7 +11161,45 @@ function importFieldSummary(){
   if(m.kind === 'roster' && skipped.indexOf('政治面貌') >= 0){
     html += `<br><b style="color:var(--warn)">⚠ 名册导入排除了「政治面貌」：本次不会把任何人同步为"入党积极分子"。</b>`;
   }
+  if(m.kind === 'hardship' && skipped.indexOf(HARDSHIP_FIELD) >= 0){
+    html += `<br><b style="color:var(--warn)">⚠ 已排除「困难等级」：本次不会更新任何学生的困难认定等级。</b>`;
+  }
   return html + `</div>`;
+}
+
+/* 困难认定表的匹配预览：按学号核对当前批次，返回已匹配/未匹配与等级分布。
+   只做统计，不写任何数据；确认页与结果页共用同一口径。 */
+function hardshipImportPreview(rows){
+  const ids = new Set(S.students.map(s=>studentIdOf(s)).filter(Boolean));
+  let matched = 0;
+  const unmatched = [], levels = {};
+  (rows || []).forEach(r=>{
+    const id = studentIdOf(r);
+    if(!id) return;
+    if(ids.has(id)){
+      matched++;
+      const lv = hardshipOf(r);
+      if(lv) levels[lv] = (levels[lv] || 0) + 1;
+    }else unmatched.push(id);
+  });
+  return { matched, unmatched, levels, total: (rows || []).length };
+}
+function hardshipLevelsText(levels){
+  const parts = Object.entries(levels || {}).map(([k,v])=>`${k} ${v} 人`);
+  return parts.length ? parts.join(' · ') : '未识别到等级取值';
+}
+/* 未匹配学号的「为什么」：先比位数。
+   位数一致 → 多半是这批人不属于当前批次（另一个年级 / 另一个批次），或学号本身抄错；
+   位数不一致 → Excel 把学号当数字截断了（15 位以上会丢尾数），或两边不是同一套学号。
+   只说事实，不给"一定能修好"的承诺。 */
+function hardshipUnmatchedHint(unmatched){
+  const count = arr => arr.reduce((m,x)=>{ const k=String(x).length; m[k]=(m[k]||0)+1; return m; }, {});
+  const fmt = o => Object.keys(o).sort((a,b)=>a-b).map(k=>`${k} 位 ${o[k]} 个`).join(' · ') || '无';
+  const libMap = count(S.students.map(studentIdOf).filter(Boolean));
+  const missMap = count(unmatched || []);
+  const sameLen = Object.keys(missMap).every(k=>libMap[k]);
+  if(sameLen) return `未匹配学号的位数（${fmt(missMap)}）与当前批次里的一致，通常是这批人不属于当前批次（别的年级 / 别的批次），或学号本身抄错了；先核对一两个学号再重导。`;
+  return `未匹配学号是 ${fmt(missMap)}，当前批次里的学号是 ${fmt(libMap)}：位数对不上，多半是 Excel 把学号当"数字"截断了（15 位以上会丢尾数），把学号列设成"文本"重新导出即可；也可能两边不是同一套学号。`;
 }
 
 /* 模式对应的规则说明（覆盖模式必须把风险写在明面上） */
@@ -11100,7 +11277,9 @@ function buildImportState(rawHeader, rawRows, fileName, headerIdx, rowNos, opts)
   importState.mergedSheets = (opts && opts.mergedSheets) ? opts.mergedSheets : [];
   importState.rowSheets = (opts && opts.rowSheets) ? opts.rowSheets : null;
   importState.renamedPairs = (opts && opts.renamedPairs) ? opts.renamedPairs : null;
-  importState.kind = detectSheetKind(cols); // v1.9.2：'roster' = 入党积极分子名册
+  importState.kind = detectSheetKind(cols); // v1.9.2：'roster' = 入党积极分子名册；2026-12-24：'hardship' = 困难认定信息
+  /* 困难认定表只含认定信息、没有姓名：只能按学号合并到现有学生，不能新建/覆盖整批 */
+  if(importState.kind === 'hardship' && importState.mode !== 'append') importState.mode = 'append';
   importState.header = headerMap;        // [{raw, norm, renamed}]
   importState.cols = cols;               // 本次表真实出现的列（归一后）→ 合并时只动这些列
   importState.rows = rows;
@@ -11177,7 +11356,7 @@ function applyAwardRows(rows){
      unscientificNum 原先只在 normalizeRow（档案通道入口）里调用，
      这里绕过了它 —— 学号被 Excel 存成 2.02425400002e11 时，
      与名册的 202425400002 对不上 → awardRows() 找不到人 → 姓名/专业整列空白。 */
-  const _awId = v => String(unscientificNum(v == null ? '' : v)).trim();
+  const _awId = v => studentIdOf(unscientificNum(v == null ? '' : v));
   const map = new Map((S.awardRows||[]).map(function(r){ return [_awId(r['学号']), r]; }));
   let added = 0, updated = 0;
   rows.forEach(function(r){
@@ -11215,10 +11394,10 @@ function splitGradeCols(cols){
    教训：同一件事只写一次，写在能被所有路径调到的地方。 */
 function applyGradeRows(rows, gsplit){
   if(!gsplit || !gsplit.grade.length) return { added:0, updated:0 };
-  const gradeMap = new Map((S.grades||[]).map(g=>[String(g['学号'] ?? '').trim(), g]));
+  const gradeMap = new Map((S.grades||[]).map(g=>[studentIdOf(g), g]));
   let added = 0, updated = 0;
   rows.forEach(r=>{
-    const id = String(r['学号'] ?? '').trim();
+    const id = studentIdOf(r);
     if(!id) return;
     const rec = {};
     gsplit.grade.forEach(k=>{
@@ -11250,13 +11429,13 @@ function renderImport(){
         <div class="step"><div class="step-n">3</div>完成</div>
       </div>
       ${hintBar}
-      <div class="drop" onclick="document.getElementById('fileInput').click()"
-           ondragover="event.preventDefault();this.classList.add('drag')"
-           ondragleave="this.classList.remove('drag')"
+      <div class="drop" data-drop="student" onclick="document.getElementById('fileInput').click()"
+           ondragover="dropDragOver(event, this)"
+           ondragleave="dropDragLeave(event, this)"
            ondrop="dropFileTo('student', event)">
         <div class="drop-ico">📄</div>
         <div class="drop-t">把表拖到这里，或点这里选文件</div>
-        <div class="drop-s">支持 .xlsx / .xls / .csv（含 Excel 97-2003 旧格式）· <b>迎新系统、新系统导出的原始表都可以直接导入，无需任何预处理</b>· 点「打开」没反应就把文件拖进来</div>
+        <div class="drop-s">支持 .xlsx / .xls / .csv（含 Excel 97-2003 旧格式）· <b>迎新系统、新系统导出的原始表都可以直接导入，无需任何预处理</b>· <b>困难生申请信息（困难认定）</b>按学号匹配到现有学生，不会新增空白档案 · 点「打开」没反应就把文件拖进来（也可以直接拖到窗口任意位置）</div>
       </div>
       <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFile(event)">
 
@@ -11388,6 +11567,15 @@ function renderImport(){
         · 这些学生现在可以在筛选里直接选出「入党积极分子」，后续评奖评优、发展党员统计都省事了
       </div>` : ''}
 
+      ${res.kind==='hardship' && res.hardship ? `<div class="hint" style="border-color:var(--brand);background:var(--brand-soft)">
+        <b style="color:var(--brand)">🎯 困难认定数据已按学号匹配</b><br>
+        · 匹配并更新 <b>${res.hardship.matched}</b> 名学生：<b>${esc(hardshipLevelsText(res.hardship.levels))}</b><br>
+        ${(res.hardship.unmatched||[]).length
+          ? `· <b style="color:var(--warn)">${res.hardship.unmatched.length} 个学号在当前批次里找不到</b>，未写入、也未新增为空白学生：${res.hardship.unmatched.slice(0,15).map(esc).join('、')}${res.hardship.unmatched.length>15?' …':''}<br>
+        · ${esc(hardshipUnmatchedHint(res.hardship.unmatched))}`
+          : '· 本表全部学号均已匹配到现有学生'}
+      </div>` : ''}
+
       ${res.kind==='roster' && (res.added||0) > 0 ? `<div class="hint" style="border-color:var(--warn)">
         <b style="color:var(--warn)">名册里有 ${res.added} 人是以「新学生」身份加进来的</b><br>
         他们的学号在当前批次里原本不存在。可能是名册跨了年级、或学号写法不一致（如多了空格、字母大小写）。<br>
@@ -11449,8 +11637,8 @@ function renderImport(){
 }
 
 function countSame(rows){
-  const ids = new Set(S.students.map(s=>String(s['学号'])));
-  return rows.filter(r=>r['学号']!=null && r['学号']!=='' && ids.has(String(r['学号']))).length;
+  const ids = new Set(S.students.map(s=>studentIdOf(s)).filter(Boolean));
+  return rows.filter(r=>{ const id = studentIdOf(r); return !!id && ids.has(id); }).length;
 }
 
 /* 检测 CSV 内部是否含有学号重复行：返回 { dups, dupRowCount }。
@@ -11536,9 +11724,25 @@ function importPreStats(){
       ${m.mode === 'overwrite' ? `<br><b style="color:var(--danger)">⚠ 但你现在选的是「覆盖当前批次」：名册一般只是全班里的一部分（例如 78 人），覆盖会把名册之外的同学整批清掉。同步积极分子请改用「新增 / 合并」。</b>` : ''}
     </div>` : '';
 
+  /* 2026-12-24：困难认定表 —— 在点「确认导入」之前把「能匹配到多少人、什么等级」说清楚 */
+  const hardshipNote = m.kind === 'hardship' ? (()=>{
+    const hp = hardshipImportPreview(m.rows);
+    return `
+    <div class="hint" style="border-color:var(--brand);background:var(--brand-soft)">
+      <b style="color:var(--brand)">🎯 已识别为「困难认定」数据（按学号匹配现有学生）</b><br>
+      · 当前批次匹配到 <b>${hp.matched}</b> 人 / 本表 ${hp.total} 行${hp.unmatched.length
+        ? `；<b style="color:var(--warn)">${hp.unmatched.length} 个学号在当前批次里找不到</b>（不会新增为空白学生，会在结果页点名）`
+        : '；全部学号都能匹配'}<br>
+      · 困难等级分布：<b>${esc(hardshipLevelsText(hp.levels))}</b><br>
+      · 「困难等级」「家庭突发情况」「其他情况」会写入匹配到的学生档案；导入方式已自动切为「新增 / 合并」
+      ${hp.unmatched.length ? `<br>· 未匹配学号：${hp.unmatched.slice(0,12).map(esc).join('、')}${hp.unmatched.length > 12 ? ' …' : ''}` : ''}
+      ${!S.students.length ? `<br><b style="color:var(--danger)">⚠ 当前还没有学生数据：请先导入学生名册，再导入这张困难认定表。</b>` : ''}
+    </div>`;
+  })() : '';
+
   if(m.mode === 'overwrite'){
     const remarkN = (cur ? cur.students : []).filter(s=>s['备注（保密）']).length;
-    return head + rosterNote + csvDupWarn(m.rows, 'overwrite') + `
+    return head + rosterNote + hardshipNote + csvDupWarn(m.rows, 'overwrite') + `
       <div class="hint" style="border-color:var(--danger-line);background:var(--danger-soft)">
         <b style="color:var(--danger)">⚠ 覆盖模式：当前批次将被整体替换</b><br>
         · 当前批次「${esc(cur?cur.name:'-')}」的 <b>${curN} 人</b>会被清空，替换为本次导入的 ${m.rows.length} 行<br>
@@ -11553,7 +11757,7 @@ function importPreStats(){
   }
 
   if(m.mode === 'new'){
-    return head + rosterNote + csvDupWarn(m.rows, 'new') + `
+    return head + rosterNote + hardshipNote + csvDupWarn(m.rows, 'new') + `
       <div class="hint">
         <b>将新建一个独立批次</b><br>
         · 批次名「${esc(newBatchName())}」，与现有数据完全隔离<br>
@@ -11567,7 +11771,23 @@ function importPreStats(){
       </div>`;
   }
 
-  return head + rosterNote + csvDupWarn(m.rows, 'append') + `
+  if(m.kind === 'hardship'){
+    const hp = hardshipImportPreview(m.rows);
+    return head + rosterNote + hardshipNote + csvDupWarn(m.rows, 'append') + `
+      <div class="hint">
+        <b>困难认定合并规则</b><br>
+        · 只按<b>学号</b>匹配并更新当前批次里已有的学生：写入「困难等级」「家庭突发情况」「其他情况」等列<br>
+        · 空值<b>不覆盖</b>已有内容；已有备注<b>永不覆盖</b>；本次没出现的学生<b>不会被删除</b><br>
+        · 当前批次里找不到的学号<b>不会新增为空白学生</b>，只在本页和结果页点名
+      </div>
+      <div class="result-row">
+        <div class="result-box"><div class="v" style="color:var(--brand)">${m.rows.length}</div><div class="l">本表行数</div></div>
+        <div class="result-box"><div class="v" style="color:var(--ok)">${hp.matched}</div><div class="l">按学号匹配（更新）</div></div>
+        <div class="result-box"><div class="v" style="color:${hp.unmatched.length?'var(--warn)':'var(--text-3)'}">${hp.unmatched.length}</div><div class="l">未匹配（跳过，不新增）</div></div>
+      </div>`;
+  }
+
+  return head + rosterNote + hardshipNote + csvDupWarn(m.rows, 'append') + `
     <div class="hint">
       <b>合并规则（四条铁律）</b><br>
       · 已有备注<b>永不覆盖</b>；空值<b>不覆盖</b>已有内容；本次表里没出现的列<b>原样保留</b><br>
@@ -11607,8 +11827,14 @@ function locateHeaderRow(arr){
    识别到以后，导入时除了正常按列合并，还会把匹配到学生的「政治面貌」
    同步为「入党积极分子」，省得几百人一个个手点。 */
 const ROSTER_MARKS = ['所在党支部', '确定为入党积极分子时间', '递交入党申请书时间'];
+/* 2026-12-24：困难认定表（困难生申请信息）—— 只有学号 + 困难等级等认定信息、
+   没有姓名，按学号匹配到现有学生；不把没匹配上的人当新学生加进来（会变成无名空白档案）。 */
+const HARDSHIP_MARKS = [HARDSHIP_FIELD];
 function detectSheetKind(cols){
-  return (cols || []).some(c => ROSTER_MARKS.indexOf(c) >= 0) ? 'roster' : 'student';
+  const cs = cols || [];
+  if(cs.some(c => ROSTER_MARKS.indexOf(c) >= 0)) return 'roster';
+  if(HARDSHIP_MARKS.some(c => cs.indexOf(c) >= 0) && cs.indexOf('姓名') < 0) return 'hardship';
+  return 'student';
 }
 
 /* ---------- v1.9.2：积极分子名册 → 自动同步「政治面貌」 ----------
@@ -11685,7 +11911,9 @@ function parseImportWorkbook(wb){
 }
 
 function sheetKindText(kind){
-  return kind === 'roster' ? '入党积极分子名册' : '普通学生名单';
+  return kind === 'roster' ? '入党积极分子名册'
+    : kind === 'hardship' ? '困难认定信息'
+    : '普通学生名单';
 }
 
 /* ---------- 工作簿分派（v2.8.4 第 4 轮：同类型多表自动合并 + 未导入表明示）----------
@@ -11857,11 +12085,20 @@ function processImportWorkbook(wb, fileName){
 }
 
 function handleFile(e){
-  const f = e.target.files[0];
+  const f = e.target.files && e.target.files[0];
   if(!f) return;
   e.target.value = '';                                  // 同一份文件再选一次也要能触发
-  const accept = /\.(xlsx|xls|csv)$/i.test(f.name);
-  if(!accept){ toast('请选择 .xlsx / .xls 文件'); return; }
+  importStudentFile(f);
+}
+
+/* 2026-12-24：拖拽导入修复 —— 两个拖拽区一直写着 ondrop="dropFileTo(...)"，
+   但这个函数从来没定义过：拖文件到虚线上，浏览器报 dropFileTo is not defined，
+   什么都不发生；只有点开文件选择框才走得通。现在把「选文件」和「拖文件」
+   统一到同一个入口：拿到 File 对象后走完全相同的解析/预览/确认流程。 */
+function importStudentFile(f){
+  if(!f) return;
+  const accept = /\.(xlsx|xls|csv)$/i.test(f.name || '');
+  if(!accept){ toast('请选择 .xlsx / .xls / .csv 文件'); return; }
   importState.fileName = f.name;
 
   const reader = new FileReader();
@@ -11879,8 +12116,110 @@ function handleFile(e){
       openFileError(f.name, err);
     }
   };
+  reader.onerror = function(){ openFileError(f.name, new Error('读取文件失败')); };
   reader.readAsArrayBuffer(f);
 }
+
+/* 拖拽事件小工具：只接管「从资源管理器拖进来的文件」，不影响列表/宿舍/列设置里的
+   内部拖动排序（那些拖动没有 Files 类型）。 */
+function _dragHasFiles(e){
+  const dt = e && e.dataTransfer;
+  if(!dt) return false;
+  if(dt.files && dt.files.length) return true;
+  const types = dt.types;
+  return !!(types && Array.prototype.indexOf.call(types, 'Files') >= 0);
+}
+function dropDragOver(e, el){
+  if(!_dragHasFiles(e)) return;               // 内部拖动排序：不拦截
+  e.preventDefault();
+  if(e.stopPropagation) e.stopPropagation();
+  try{ e.dataTransfer.dropEffect = 'copy'; }catch(_){}
+  if(el && el.classList) el.classList.add('drag');
+}
+function dropDragLeave(e, el){
+  if(!el || !el.classList) return;
+  if(e && e.relatedTarget && el.contains && el.contains(e.relatedTarget)) return;
+  el.classList.remove('drag');
+}
+/* 拖入文件的总入口：kind = 'student'（学生/困难认定/名册）| 'grades'（成绩表） */
+function dropFileTo(kind, e){
+  if(e){
+    e.preventDefault();
+    if(e.stopPropagation) e.stopPropagation();
+  }
+  const el = (e && e.currentTarget && e.currentTarget.classList)
+    ? e.currentTarget
+    : (e && e.target && e.target.closest ? e.target.closest('.drop') : null);
+  if(el) el.classList.remove('drag');
+  const files = e && e.dataTransfer ? e.dataTransfer.files : null;
+  const f = files && files.length ? files[0] : null;
+  if(!f){ toast('没有读到拖入的文件，请再拖一次，或点击选择文件'); return; }
+  if(kind === 'grades') importGradeFile(f);
+  else importStudentFile(f);
+}
+
+/* 整个窗口兜底：把文件拖到窗口**任意位置**都能导入；拖到窗口外也不会把应用导航成那个文件。
+   （桌面壳另有适配层拦 dragover/drop，这里保证浏览器原型与各端行为一致。）
+   ⚠️ 2026-12-24：原来只有「导入数据」弹窗里的虚线框认文件；把表格直接拖到程序窗口
+   （落在侧栏 / 列表 / 统计卡上）只弹一句「请先打开导入数据弹窗」—— 而这恰恰是辅导员
+   最自然的动作，于是被当成「Windows 端不能拖拽导入」。现在没有弹窗时拖入会自动开导入向导。 */
+(function(){
+  if(typeof document === 'undefined' || !document.addEventListener) return;
+  function modalDropKind(target){
+    const modal = target && target.closest ? target.closest('.modal') : null;
+    if(!modal) return null;
+    if(modal.querySelector('#gradeFileInput')) return 'grades';
+    if(importState && importState.step === 1 && modal.querySelector('#fileInput')) return 'student';
+    return null;
+  }
+  /* 导入弹窗开着就不必再判断停在第几步：停在确认页时又拖一份表进来，等于换文件重新解析 */
+  function importModalOpen(){
+    return !!(document.querySelector('.modal #fileInput'));
+  }
+  function anyModalOpen(){
+    return !!(document.querySelector('.modal'));
+  }
+  function clearDrag(){
+    if(!document.querySelectorAll) return;
+    document.querySelectorAll('.drop.drag').forEach(function(x){ x.classList.remove('drag'); });
+  }
+  document.addEventListener('dragover', function(e){
+    if(!_dragHasFiles(e)) return;
+    e.preventDefault();                       // 必须 preventDefault，drop 事件才会触发
+    if(e.target && e.target.closest && e.target.closest('.drop')) return;   // 区域自己处理高亮
+    const kind = modalDropKind(e.target);
+    if(kind){
+      const zone = document.querySelector('.modal .drop[data-drop="' + kind + '"]');
+      if(zone) zone.classList.add('drag');
+    }
+  }, true);
+  document.addEventListener('drop', function(e){
+    if(!_dragHasFiles(e)) return;
+    e.preventDefault();                       // 永远阻止浏览器直接打开被拖入的文件
+    const zone = e.target && e.target.closest ? e.target.closest('.drop') : null;
+    if(zone) return;                          // 交给拖拽区自己的 ondrop="dropFileTo(...)"
+    clearDrag();
+    const kind = modalDropKind(e.target);
+    if(kind){ dropFileTo(kind, e); return; }
+    /* 换文件：导入弹窗开着，但落在标题 / 按钮 / 空白处 → 当成「重新选一份表」 */
+    if(importModalOpen()){
+      openImport();
+      dropFileTo('student', e);
+      return;
+    }
+    /* 别的弹窗（学生详情、批次管理等）开着：不顶掉它，只提示，免把正在编辑的内容替换掉 */
+    if(anyModalOpen()){
+      if(typeof toast === 'function') toast('请先关掉当前窗口，再把表格拖进来');
+      return;
+    }
+    /* 没有任何弹窗：自动打开导入向导并读入这份文件 —— 拖到窗口任意位置都能导入 */
+    openImport();
+    dropFileTo('student', e);
+  }, true);
+  document.addEventListener('dragleave', function(e){
+    if(e && e.relatedTarget == null) clearDrag();   // 拖出窗口时清掉高亮
+  }, false);
+})();
 
 /* ---------- v1.9.2：文件读不了时，明说读不了 ----------
    ⚠️ 这里以前是「解析失败 → 换成内置演示数据导入」。后果非常严重：
@@ -11943,6 +12282,19 @@ function doImport(){
 
   if(!rows.length){ toast('没有可导入的数据'); return; }
 
+  /* 2026-12-24：困难认定表没有姓名等档案列，只按学号匹配现有学生；
+     新建批次 / 覆盖整批都会把名单清空或造出无名档案，这里直接拦下。 */
+  if(importState.kind === 'hardship'){
+    if(mode !== 'append'){
+      toast('困难认定表只含认定信息，请用「新增 / 合并」按学号匹配到现有学生');
+      return;
+    }
+    if(!S.students.length){
+      toast('当前还没有学生数据：请先导入学生名册，再导入困难认定表');
+      return;
+    }
+  }
+
   /* 修复：勾选排除的字段在入口统一过滤一次，三种模式（new / overwrite / append）用同一份 rows/cols。
      原来只有 doImportMerge 里过滤：新建批次分支在过滤前就 return，取消勾选完全无效；
      成绩列/评选列也会在过滤前先落库（被排除的列仍然写进成绩层/评选表）。 */
@@ -11970,7 +12322,7 @@ function doImport(){
     let rosterSynced = 0, rosterKept = 0;
     let internalMerged = 0;       // CSV 内部被合并的行数
     rows.forEach((r, idx)=>{
-      const id = String(r['学号'] ?? '').trim();
+      const id = studentIdOf(r);
       if(!id){ badRows.push(excelRowNo(idx)); return; }
       if(recMap.has(id)){
         // ── CSV 内部学号已见过：合并字段（空值不覆盖已有）
@@ -11996,6 +12348,7 @@ function doImport(){
         if(isAwardCol(k)) return;                 // v2.1.3：评选列不进档案
         rec[k] = v;
       });
+      rec['学号'] = id;            // 统一写干净学号（不带首尾空格 / 全角字符）
       if(applyRosterRule(rec, importState.kind)) rosterSynced++;
       else if(rosterProtected(rec)) rosterKept++;
       rec['备注（保密）'] = r['备注（保密）'] || null;
@@ -12064,7 +12417,7 @@ function doImportOverwrite(target, clearedCount, prevSnapshot, rows, cols){
   // ③ 备份备注（必须在清空之前取）
   const remarkMap = new Map();
   target.students.forEach(s=>{
-    const k = String(s['学号'] ?? '').trim();
+    const k = studentIdOf(s);
     if(k && s['备注（保密）']) remarkMap.set(k, { remark: s['备注（保密）'], name: studentName(s) });
   });
   // ④ 清空当前批次，下面复用 append 的合并逻辑写入
@@ -12096,14 +12449,20 @@ function doImportMerge(rows, cols, mode, remarkMap, backupName, clearedCount, pr
   const preBatchName = activeBatch() ? activeBatch().name : '';
   const preFile = importState ? importState.fileName : '';
   const prevList = mode === 'overwrite' ? [] : S.students;   // 覆盖模式下旧数据已清空
-  const prevIds  = new Set((mode === 'overwrite' ? prevSnapshot : prevList).map(s=>String(s['学号'])));
-  const map = new Map(prevList.map(s=>[String(s['学号']), s]));
+  /* 2026-12-24：两侧学号都走 studentIdOf（清洗首尾空格等）—— 老数据带空格学号
+     也能和本次干净学号匹配上；此前这里用原值当 key，带空格的 84 名学生永远对不上。 */
+  const prevIds  = new Set((mode === 'overwrite' ? prevSnapshot : prevList).map(s=>studentIdOf(s)).filter(Boolean));
+  const map = new Map(prevList.map(s=>[studentIdOf(s), s]).filter(([k])=>!!k));
   const seen = new Set();
   let added = 0, updated = 0, skipped = 0, internalMerged = 0;   // v1.9.7：CSV 内部重复行被合并的条数
   const badRows = [];
   // v1.9.2：名册导入 → 政治面貌同步的计数（synced=真改了，kept=因已是党员/发展对象而保住）
   const sheetKind = importState ? importState.kind : 'student';
   let rosterSynced = 0, rosterKept = 0;
+  /* 2026-12-24：困难认定表 —— 只更新匹配到的现有学生，未匹配学号单独记录、不新增 */
+  const isHardship = sheetKind === 'hardship';
+  const hardshipMatchedIds = new Set();
+  const hardshipUnmatched = [];
 
   /* v2.1.2：按列分流 —— 成绩类列不写进学生档案，改为 upsert 进 S.grades。
      入口只有一个（导入数据），但数据仍然各归其位（见 GRADE_COLS 处的说明）。 */
@@ -12114,7 +12473,7 @@ function doImportMerge(rows, cols, mode, remarkMap, backupName, clearedCount, pr
   if(astat.added || astat.updated) markDataChanged();
 
   rows.forEach((r, idx)=>{
-    const id = String(r['学号'] ?? '').trim();
+    const id = studentIdOf(r);
     if(!id){ skipped++; badRows.push(excelRowNo(idx)); return; }   // Excel 真实行号（表头可能不在第 1 行）
     const isInternalDup = seen.has(id);   // v1.9.7：本次 CSV 里之前已见过这个学号
     seen.add(id);
@@ -12128,16 +12487,20 @@ function doImportMerge(rows, cols, mode, remarkMap, backupName, clearedCount, pr
         if(cols.indexOf(k) === -1) return;         // 铁律③：不在本次表里的列不动
         if(gsplit.grade.indexOf(k) >= 0) return;  // v2.1.2：成绩列不进档案
         if(isAwardCol(k)) return;                    // v2.1.3：评选列不进档案
-        old[k] = v;
+        old[k] = (k === '学号') ? id : v;           // 学号一律写清洗后的值
       });
       // v1.9.2：名册导入时顺手同步政治面貌（已是党员/发展对象的受保护，不降级）
       if(sheetKind === 'roster'){
         if(rosterProtected(old)) rosterKept++;
         else if(applyRosterRule(old, 'roster')) rosterSynced++;
       }
+      if(isHardship) hardshipMatchedIds.add(id);
       updated++;
       if(isInternalDup) internalMerged++;            // v1.9.7：与"已有 prevList"无关，专门统计 CSV 内部重复
     }else{
+      /* 困难认定表：当前批次里没有的学号不新增（没有姓名等档案信息，加进来只会是空白学生），
+         记入学号名单在结果页点名，便于辅导员核对。 */
+      if(isHardship){ hardshipUnmatched.push(id); return; }
       // ── 新增：只写入本行真正有值的列 ──
       // ⚠️ v2.3.5：这条路径原先**没有**按列分流，成绩列会被写进学生档案。
       //    （旁边「已存在」分支有判断；空库导入走的正是这里。）
@@ -12148,6 +12511,7 @@ function doImportMerge(rows, cols, mode, remarkMap, backupName, clearedCount, pr
         if(isAwardCol(k)) return;                 // 评选列 → 评选表，不进档案
         rec[k] = v;
       });
+      rec['学号'] = id;            // 统一写干净学号（不带首尾空格 / 全角字符）
       if(applyRosterRule(rec, sheetKind)) rosterSynced++;   // v1.9.2：名册上的人 → 直接记为入党积极分子
       rec['备注（保密）'] = r['备注（保密）'] || null;
       map.set(id, rec);
@@ -12180,10 +12544,20 @@ function doImportMerge(rows, cols, mode, remarkMap, backupName, clearedCount, pr
   markDataChanged();   // v1.4：有新数据 → 触发备份提醒（若尚未导出过备份）
   save();
   // 结果需在导入前计算并冻结，避免二次统计出错
+  let hardshipResult = null;
+  if(isHardship){
+    const levels = {};
+    hardshipMatchedIds.forEach(id=>{
+      const lv = hardshipOf(map.get(id));
+      if(lv) levels[lv] = (levels[lv] || 0) + 1;
+    });
+    hardshipResult = { matched: hardshipMatchedIds.size, unmatched: hardshipUnmatched, levels };
+  }
   importState.result = {
     mode, added, updated, skipped, badRows, missing, cols,
     total: rows.length, carried, unmatchedRemarks, clearedCount, backupName,
     kind: sheetKind, rosterSynced, rosterKept,   // v1.9.2：名册同步统计
+    hardship: hardshipResult,                      // 2026-12-24：困难认定匹配统计
     autoBatchName,                                 // v1.9.6：无批次时自动建的批次名
     internalMerged,                                 // v1.9.7：CSV 内部重复被合并的条数
     sheets: (importState && importState.sheets) || [],
@@ -12227,7 +12601,7 @@ function parseGradeSheet(arr){
     if(!raw.some(c=>c!=null && c!=='')) continue;          // 空行
     const o = {};
     header.forEach((h,j)=>{ if(h) o[h] = (raw[j]==null ? '' : raw[j]); });
-    const id = String(o['学号'] == null ? '' : o['学号']).trim();
+    const id = studentIdOf(o);
     // ② 只认「学号是纯数字」的行 → 合计行（162人/不及格）与说明行在此剔除并留痕
     if(!/^\d{6,}$/.test(id)){
       const text = Object.values(o).filter(v=>v!=='').slice(0,3).join(' / ');
@@ -12249,9 +12623,9 @@ function gradePickHtml(cur, has){
       · 按学号合并：本次表里没出现的学号，其原有成绩<b>保留不动</b>
       ${has?`<br>· 当前已有 <b>${S.grades.length}</b> 条成绩，重复导入同一个人会更新为本次的值`:''}
     </div>
-    <div class="drop" onclick="document.getElementById('gradeFileInput').click()"
-         ondragover="event.preventDefault();this.classList.add('drag')"
-         ondragleave="this.classList.remove('drag')"
+    <div class="drop" data-drop="grades" onclick="document.getElementById('gradeFileInput').click()"
+         ondragover="dropDragOver(event, this)"
+         ondragleave="dropDragLeave(event, this)"
          ondrop="dropFileTo('grades', event)">
       <div class="drop-ico">📄</div>
       <div class="drop-t">把成绩表拖到这里，或点这里选文件</div>
@@ -12262,9 +12636,15 @@ function gradePickHtml(cur, has){
 }
 
 function handleGradeFile(e){
-  const f = e.target.files[0];
+  const f = e.target.files && e.target.files[0];
   if(!f) return;
-  if(!/\.(xlsx|xls)$/i.test(f.name)){ toast('请选择 .xlsx / .xls 文件'); return; }
+  e.target.value = '';
+  importGradeFile(f);
+}
+
+function importGradeFile(f){
+  if(!f) return;
+  if(!/\.(xlsx|xls)$/i.test(f.name || '')){ toast('请选择 .xlsx / .xls 文件'); return; }
   if(typeof XLSX === 'undefined'){ toast('当前环境缺少表格解析库'); return; }
   const reader = new FileReader();
   reader.onload = ev => {
@@ -12295,7 +12675,7 @@ function renderGradePreview(){
   const okBtn = $('gradeOk');
   if(okBtn) okBtn.style.display = 'inline-flex';
 
-  const sidOf = s => String(s['学号'] == null ? '' : s['学号']).trim();
+  const sidOf = s => studentIdOf(s);
   const sids = new Set(S.students.map(sidOf).filter(Boolean));
   const matched = p.rows.filter(r=>sids.has(sidOf(r))).length;
   const orphans = p.rows.filter(r=>!sids.has(sidOf(r)));
@@ -12339,10 +12719,13 @@ function doImportGrades(){
   const preBatchName = activeBatch() ? activeBatch().name : '';
   const preFile = gradeImportState.fileName || '';
   // 按学号 upsert：已有的更新，没有的新增；本次未出现的学号原样保留（不静默删除）
-  const m = new Map((S.grades||[]).map(g=>[String(g['学号']==null?'':g['学号']).trim(), g]));
+  /* 2026-12-24：两侧都走 studentIdOf（清洗首尾空格 / 全角 / ="..." / .0 尾巴）。
+     原来这里用原值 trim，老数据里带空格的那批学号（本机 187 人里 84 人）在
+     「导入成绩」这个入口永远对不上 —— 表现为「成绩导进来了，但列表还是空的」。 */
+  const m = new Map((S.grades||[]).map(g=>[studentIdOf(g), g]).filter(([k])=>!!k));
   let added = 0, updated = 0;
   p.rows.forEach(r=>{
-    const id = String(r['学号']).trim();
+    const id = studentIdOf(r);
     const rec = {};
     Object.entries(r).forEach(([k,v])=>{ if(v != null && v !== '') rec[k] = v; });
     rec['学号'] = id;
@@ -12464,7 +12847,7 @@ const AWARD_KEEP_COLS = ['姓名', '专业', '总成绩', '知识水平评价',
 function awardRows(){
   const src = (S.awardRows && S.awardRows.length) ? S.awardRows : [];
   return src.map(function(r){
-    const sid = String(unscientificNum(r['学号'] == null ? '' : r['学号']));
+    const sid = String(unscientificNum(r['学号'] == null ? '' : r['学号'])).trim();
     return {
       sid: sid,
       name: r['姓名'] || r['姓名1'] || '',
@@ -14306,6 +14689,9 @@ function demoGrades(students){
   _seedLibraries();   // 内容库灌底：三条路径（v2 读回 / v1 迁移 / 首次安装）都会拿到预置，已有内容不动
   // 兜底：任何情况下都要保证 S.students 与当前批次一致
   if(S.batches.length){ attachBatch(activeBatch().id); } else { S.activeBatchId = null; S.students = []; S.grades = []; invalidateGradeMap(); }
+  /* 2026-12-24：load() 里清洗过历史学号（如尾部空格）→ 立刻落盘，避免下次开机再洗一遍 */
+  const repairedIdN = _idsRepairedOnLoad; _idsRepairedOnLoad = 0;
+  if(repairedIdN) save();
   // 首屏主题已由 head 预载脚本设置，此处做一次一致性校正
   const pre = lsGet('cw_theme');
   if(pre && pre !== S.theme){ try{ lsSet('cw_theme', S.theme);}catch(e){} }
@@ -14313,6 +14699,11 @@ function demoGrades(students){
   initResponsive();
   _patchMainArea();      // v2.3.0：整页重绘时保留滚动位置与焦点
   enterApp();            // 打开即用：密码登录已整体移除（2026-10-03）
+  if(repairedIdN){
+    setTimeout(function(){
+      try{ toast('已自动清理 ' + repairedIdN + ' 条学号的首尾空格，按学号匹配已恢复'); }catch(e){}
+    }, 600);
+  }
 })();
 </script>
 

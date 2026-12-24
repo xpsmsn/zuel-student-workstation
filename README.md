@@ -40,10 +40,10 @@
 
 | 附件（下载得到的名字） | 改名成 | 适合谁 |
 |---|---|---|
-| `ZUEL-StudentWorkstation-v2.8.5-Setup.exe` | `ZUEL 辅导员工作台-v2.8.5-安装程序.exe` | **多数人选这个**：双击按向导装，装完桌面 / 开始菜单可启动，不需要管理员权限 |
-| `ZUEL-StudentWorkstation-v2.8.5-Portable.exe` | `ZUEL 辅导员工作台-v2.8.5-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
-| `ZUEL-StudentWorkstation-v2.8.5-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.5-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
-| `ZUEL-StudentWorkstation-v2.8.5-macOS.dmg` | `ZUEL 辅导员工作台-v2.8.5-macOS.dmg` | **Mac**：把程序拖进「应用程序」。Intel 与 Apple 芯片（M 系列）通用 |
+| `ZUEL-StudentWorkstation-v2.8.6-Setup.exe` | `ZUEL 辅导员工作台-v2.8.6-安装程序.exe` | **多数人选这个**：双击按向导装，装完桌面 / 开始菜单可启动，不需要管理员权限 |
+| `ZUEL-StudentWorkstation-v2.8.6-Portable.exe` | `ZUEL 辅导员工作台-v2.8.6-绿色版.exe` | 免安装：复制到任意文件夹双击即可 |
+| `ZUEL-StudentWorkstation-v2.8.6-Deploy.msi` | `ZUEL 辅导员工作台-v2.8.6-单位部署.msi` | 学校信息办统一推送，通常需要管理员权限 |
+| `ZUEL-StudentWorkstation-v2.8.6-macOS.dmg` | `ZUEL 辅导员工作台-v2.8.6-macOS.dmg` | **Mac**：把程序拖进「应用程序」。Intel 与 Apple 芯片（M 系列）通用 |
 | `ZUEL-StudentWorkstation-Template.xlsx` | `student-template-full.xlsx` | **手里没有现成的表？** 填这张：50 列，只有姓名和学号必填 |
 | `install-notes.txt` | `安装说明.txt` | 打印版说明 |
 | `ZUEL-StudentWorkstation-Android-v2.4.11.apk` | `鹿晓南工作台-Android-WebView.apk` | 安卓手机用户（debug 签名，装新版前先卸载旧版） |
@@ -52,7 +52,7 @@
 
 > **Mac 第一次打开**：被系统拦时用「右键 → 打开」放行一次即可（临时签名，只需一次）。
 
-> **校内统一分发**：v2.8.5 起 Windows 安装包使用校内自签证书签名；信办/网信中心的根证书部署（GPO / Intune / 脚本）与验证方式见 [docs/release/internal-signing.md](docs/release/internal-signing.md)。
+> **校内统一分发**：v2.8.5 的 Windows 安装包使用校内自签证书签名（v2.8.6 重新构建时本机无证书材料，未签名；需要时按 [docs/release/internal-signing.md](docs/release/internal-signing.md) 用 `scripts/pack/sign-release.ps1` 补签）；根证书部署（GPO / Intune / 脚本）与验证方式见同一文档。
 
 **数据在哪**：程序的本地存储里，**不联网、不上传**。
 换电脑或重装系统前，记得在「⋯ → 导出备份」里导一份数据文件。
