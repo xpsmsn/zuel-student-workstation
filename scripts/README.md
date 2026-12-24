@@ -51,6 +51,22 @@ test/test-award-filter.js
 test/test-multisort.js
 ```
 
+## 发布脚本怎么用
+
+`scripts/pack/publish-release.py` 把一个版本的产物传到 GitHub Release：
+
+```bash
+python scripts/pack/publish-release.py --dry     # 先看正文与附件清单，不联网
+python scripts/pack/publish-release.py           # 建（或复用）Release 并上传
+python scripts/pack/publish-release.py --drop-old v2.8.5   # 顺带删旧 Release
+```
+
+- 正文由脚本拼：简介 → 本版内容（只取 `release-notes.md` 里当前版本那段）→ 附件中文改名对照表 → 校验哈希。
+- 附件：Windows 三件套 + 安卓 APK（自动读 `build.sh` 的 `--version-name`）+ 模板 + 安装说明 +
+  自动生成的 `SHA256SUMS.txt`；有 `*.cer` 才传根证书；没有 dmg 只提示。
+- 令牌顺序：`GH_TOKEN` / `GITHUB_TOKEN` → `gh auth token` → `~/.git-credentials` → `git credential fill`。
+- 完整规则（附件命名、纪律、回读校验）见 `docs/PITFALLS-AND-RULES.md` 第 7 节。
+
 ## 关键约定
 
 - **`apps/desktop/src/index.html` 由 `sync/build-desktop.js` 自动生成，禁止手改**。

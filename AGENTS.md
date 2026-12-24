@@ -1,6 +1,7 @@
 # AGENTS.md · 给 AI 协作者的项目入口
 
-> 任何 AI / 新协作者接手本仓库：**先读完本文件，再按需读 `docs/REPO-MAP.md`**。
+> 任何 AI / 新协作者接手本仓库：**先读完本文件，再读 `docs/PITFALLS-AND-RULES.md`（踩过的坑、命名规范、
+> 发版清单、GitHub 上传规则），最后按需读 `docs/REPO-MAP.md`**。
 > 这里只放「必须知道、否则容易改坏」的事实；详细地图见文末。
 
 ## 1. 一句话定位
@@ -25,6 +26,7 @@
 | `scripts/` | 构建 / 测试 / 出包脚本（原 `.build/`） | 相对路径以仓库根为基准，移动目录后需同步 |
 | `docs/` | 设计规范、需求、评审报告、发布指南 | **改界面前必读 `docs/design/visual-design-spec.md`** |
 | `docs/REPO-MAP.md` | 完整仓库地图与命令清单 | 目录变更后必须同步更新 |
+| `docs/PITFALLS-AND-RULES.md` | 踩过的坑 + 命名/发版/GitHub 上传规范 | **动手前必读**，新坑出现时补进去 |
 | `store-assets/` | 商店图标与素材 | 上架截图不入库 |
 | `release/` | 桌面版打包产物（本机，不入库） | 打包脚本自动写入 |
 | `archive/` | 本机归档：旧构建、测试 exe、外部素材、历史备份 | 不入库；不要从这里引用运行时资源 |
@@ -101,8 +103,9 @@ cd apps/harmony && bash scripts/build-and-install.sh
 
 - 桌面版安装包走 GitHub Releases（`release/*.exe|msi|dmg` 不入库，`.gitignore` 已忽略）。
 - 鸿蒙 `.app` 走 AppGallery Connect「软件包管理」，**不走 GitHub Releases**。
-- 桌面版 v2.8.5 起已使用**校内自签根 CA 签发的代码签名证书**签名（校内受管电脑导入根证书后
-  `Get-AuthenticodeSignature` = Valid；校外/未信任机器仍可能 SmartScreen 提示）→ 部署与运维见
+- 桌面版 **v2.8.5 已签名**（校内自签根 CA 签发；校内受管电脑导入根证书后 `Get-AuthenticodeSignature`
+  = Valid，校外/未信任机器仍可能 SmartScreen 提示）；**v2.8.6 因本机没有 `.signing/` 证书材料而重新构建为
+  未签名**，需要签名时用 `scripts/pack/sign-release.ps1` 补签后重传附件。部署与运维见
   `docs/release/internal-signing.md`，公信 OV/EV 等校外方案对比见 `docs/release/windows-signing.md`。
   签名脚本为 `scripts/pack/sign-release.ps1`（从环境变量 `SIGN_CERT_PFX` / `SIGN_CERT_PASSWORD` /
   `SIGN_TIMESTAMP_URL` 或证书库指纹 `SIGN_CERT_THUMBPRINT` 读取，缺证书明确报错退出）；
@@ -119,6 +122,7 @@ cd apps/harmony && bash scripts/build-and-install.sh
 
 ## 9. 延伸阅读
 
+- `docs/PITFALLS-AND-RULES.md` —— 踩坑清单、命名规范、发版清单、GitHub 上传规则（接手第一份读这个）
 - `docs/REPO-MAP.md` —— 完整目录树（含每个子目录的作用、关键文件、忽略规则）
 - `README.md` —— 产品概览与下载
 - `QUICKSTART.md` —— 3 分钟上手
